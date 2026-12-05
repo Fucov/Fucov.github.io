@@ -55,6 +55,9 @@ jobs:
         working-directory: .chapter-site
         run: pnpm build
 
+      - name: Verify and migrate legacy report URLs
+        run: node scripts/finalize-chapter.mjs
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:

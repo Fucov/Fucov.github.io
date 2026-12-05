@@ -42,7 +42,7 @@ type Element = Node & {
 export const element = (n: Node): n is Element => "tagName" in n;
 const attr = (n: Element, key: string) => n.attrs.find(a => a.name === key)?.value;
 const hasClass = (n: Element, key: string) => attr(n, "class")?.split(/\s+/).includes(key);
-function get(n: Node, test: (n: Element) => unknown): Element | undefined {
+export function get(n: Node, test: (n: Element) => unknown): Element | undefined {
   if (element(n) && test(n)) return n;
   if (n.childNodes) for (const child of n.childNodes) {
     const match = get(child, test);
@@ -54,9 +54,9 @@ export function textOf(n: Node | undefined): string {
   return n.value ?? n.childNodes?.map(textOf).join("") ?? "";
 }
 
-const allowed = new Set("a article section aside div nav span p b strong i em small br hr h1 h2 h3 h4 h5 h6 details summary ol ul li dl dt dd time blockquote code pre table thead tbody tr th td caption figure figcaption img picture source sup sub kbd mark abbr".split(" "));
+const allowed = new Set("a article section aside div nav header footer span p b strong i em small br hr h1 h2 h3 h4 h5 h6 details summary ol ul li dl dt dd time blockquote code pre table thead tbody tr th td caption figure figcaption img picture source sup sub kbd mark abbr".split(" "));
 function urlOkay(value: string) {
-  return !/[\u0000-\u0020\\]/.test(value) && /^(?:#[\w-]*$|\/(?!\/)|https?:\/\/)/i.test(value);
+  return !/[\u0000-\u0020\\]/.test(value) && /^(?:#|\/(?!\/)|https?:\/\/)/i.test(value);
 }
 function clean(node: Element) {
   node.childNodes = node.childNodes.filter(c => c.nodeName === "#text" || (element(c) && allowed.has(c.tagName)));
@@ -66,10 +66,54 @@ function clean(node: Element) {
       return /^(?:class|id|title|alt|open|width|height|loading|lang|aria-label|datetime|colspan|rowspan|scope)$/.test(name);
     });
     const href = c.attrs.find(a => a.name === "href");
-    const date = href?.value.match(/^\/frontier\/(\d{4}-\d{2}-\d{2})\.html$/)?.[1];
-    if (href && date && existsSync(resolve(folder, date + ".html"))) href.value = issuePath(date);
+    const daily = href?.value.match(/^\/frontier\/(\d{4}-\d{2}-\d{2})\.html(#[^\s]*)?$/);
+    if (href && daily && existsSync(resolve(folder, daily[1] + ".html"))) href.value = issuePath(daily[1]) + (daily[2] ?? "");
     clean(c);
   }
+}
+
+function collectSections(main: Element) {
+  const found: { id: string; title: string }[] = [];
+  const used = new Set<string>();
+  function ids(n: Element) {
+    const id = attr(n, "id");
+    if (id) used.add(id);
+    n.childNodes.filter(element).forEach(ids);
+  }
+  ids(main);
+  function scan(n: Element) {
+    if (n.tagName === "h2") {
+      const title = textOf(n).trim();
+      let id = attr(n, "id") || (n.parentNode && element(n.parentNode) && n.parentNode.tagName === "section" ? attr(n.parentNode, "id") : undefined);
+      if (!id) {
+        let i = found.length + 1;
+        do { id = "section-" + i++; } while (used.has(id));
+        n.attrs.push({ name: "id", value: id });
+        used.add(id);
+      }
+      if (title && !found.some(item => item.id === id)) found.push({ id, title });
+      return;
+    }
+    if (n.tagName !== "details" && n.tagName !== "article") n.childNodes.filter(element).forEach(scan);
+  }
+  scan(main);
+  return found;
+}
+
+export function readResearch(source: string) {
+  if (!/^[a-z0-9-]+$/.test(source)) return undefined;
+  const path = resolve("public/research", source + ".html");
+  if (!existsSync(path)) return undefined;
+  const doc = parse(readFileSync(path, "utf8"));
+  const main = get(doc, el => el.tagName === "main");
+  if (!main) return undefined;
+  const hero = get(main, el => hasClass(el, "hero"));
+  const title = textOf(get(main, el => el.tagName === "h1")).trim();
+  const lead = hero ? textOf(get(hero, el => el.tagName === "p")).trim() : "";
+  if (hero?.parentNode === main) main.childNodes = main.childNodes.filter(c => c !== hero);
+  clean(main);
+  const sections = collectSections(main);
+  return { title, lead, html: serialize(main), sections };
 }
 
 export function readIssue(date: string) {
@@ -102,10 +146,6 @@ export function readIssue(date: string) {
     main.childNodes = main.childNodes.filter(c => !element(c) || attr(c, "id") !== "top");
   }
   clean(main);
-  const sections = main.childNodes.filter(element).flatMap(el => {
-    const id = attr(el, "id");
-    const title = textOf(get(el, n => n.tagName === "h2"));
-    return id && title ? [{ id, title }] : [];
-  });
+  const sections = collectSections(main);
   return { html: serialize(main), lead, summary, sections, mastheadIds: [...new Set(mastheadIds)], metadata };
 }

@@ -9,16 +9,70 @@ const labels: Record<string, string> = {
   "Limitations": "局限和适用边界", "Related Work": "相关工作",
   "Editor Note": "编辑点评", "Research Score": "研究评分", "Score Breakdown": "评分明细",
   "Source URLs": "一手资料", "Notes": "备注",
+  "Novelty": "新颖性", "Potential Impact": "潜在影响", "Evidence": "证据强度",
+  "Technical Importance": "技术重要性", "Institution/Team": "机构 / 团队",
+  "Reproducibility": "可复现性", "Timeliness": "时效性",
   "LLM Inference & Serving": "推理与服务", "LLM Training & Post-training": "训练与后训练",
   "Frontier Lab Watch": "前沿实验室动态", "Trend Signals": "趋势信号", "Archive & Audit": "归档与筛选说明",
 };
 function translate(node: Element) {
-  if (["h2","h3","h4","h5","h6","summary","small","b","strong"].includes(node.tagName)) {
+  if (hasClass(node, "rw")) addRelatedLink(node);
+  if (["h2","h3","h4","h5","h6","summary","small","b","strong"].includes(node.tagName)
+      || (hasClass(node, "eyebrow") && node.parentNode && element(node.parentNode) && hasClass(node.parentNode, "field"))) {
     const words = textOf(node).trim();
-    if (labels[words] && node.childNodes.length === 1 && node.childNodes[0].nodeName === "#text")
-      node.childNodes[0].value = labels[words];
+    const simple = node.childNodes.length === 1 && node.childNodes[0].nodeName === "#text";
+    if (simple) {
+      const key = words.replace(/^PART\s+[IV]+\s*[·:–—-]\s*/i, "");
+      const localized = Object.entries(labels).find(([k]) => k.toLowerCase() === key.toLowerCase())?.[1];
+      if (localized) node.childNodes[0].value = localized;
+      if (/^Original Abstract Summary\b/.test(key)) node.childNodes[0].value = "英文摘要概述（非原文）";
+    }
     if (node.tagName === "small" && /Publication.*Technical Analysis/.test(words) && node.childNodes[0]?.nodeName === "#text")
       node.childNodes[0].value = "发表信息 · 技术拆解 · 评估与相关工作";
   }
   for (const child of node.childNodes.filter(element)) translate(child);
+}
+
+// Exact work names only; a missing or generic name stays plain text rather
+// than sending readers to a search query or a paper that is merely similar.
+const relatedSources: Record<string, readonly [string, string]> = {
+  "EAGLE-3": ["https://arxiv.org/abs/2503.01840", "论文"],
+  "EAGLE family": ["https://github.com/SafeAILab/EAGLE", "项目"],
+  "DFlash": ["https://arxiv.org/abs/2602.06036", "论文"],
+  "HiSparse": ["https://github.com/sgl-project/sglang/blob/main/docs/docs/advanced_features/hisparse_guide.mdx", "官方文档"],
+  "LMCache": ["https://github.com/LMCache/LMCache", "项目"],
+  "Mooncake": ["https://github.com/kvcache-ai/Mooncake", "项目"],
+  "vLLM": ["https://github.com/vllm-project/vllm", "项目"],
+  "SGLang": ["https://github.com/sgl-project/sglang", "项目"],
+  "DistServe": ["https://arxiv.org/abs/2401.09670", "论文"],
+  "POD-Attention": ["https://arxiv.org/abs/2410.18038", "论文"],
+  "FlashAttention": ["https://github.com/Dao-AILab/flash-attention", "项目"],
+  "Sarathi-Serve": ["https://arxiv.org/abs/2403.02310", "论文"],
+  "CUDA Graph dynamic update": ["https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html#updating-instantiated-graphs", "官方文档"],
+  "vLLM speculative decoding": ["https://docs.vllm.ai/en/latest/features/spec_decode/", "官方文档"],
+  "Adaptive draft length bandits": ["https://arxiv.org/abs/2505.15141", "代表工作：BanditSpec"],
+  "Megatron-LM TP/EP": ["https://github.com/NVIDIA/Megatron-LM", "项目"],
+  "Alpa": ["https://arxiv.org/abs/2201.12023", "论文"],
+  "Alpa/AutoParallel": ["https://github.com/alpa-projects/alpa", "项目"],
+  "DeepSpeed Autotuning": ["https://www.deepspeed.ai/tutorials/autotuning/", "官方文档"],
+  "KernelBench agents": ["https://github.com/ScalingIntelligence/KernelBench", "基准项目"],
+  "GRPO": ["https://arxiv.org/abs/2402.03300", "论文"],
+  "DUET": ["https://arxiv.org/abs/2605.08441", "论文"],
+};
+function addRelatedLink(node: Element) {
+  const name = get(node, n => n.tagName === "b" || n.tagName === "strong");
+  const label = textOf(name).trim();
+  const source = Object.hasOwn(relatedSources, label) ? relatedSources[label] : undefined;
+  if (!name?.parentNode?.childNodes || get(node, n => n.tagName === "a")) return;
+  const sources = label === "OpenRLHF / veRL" ? [
+    ["https://github.com/OpenRLHF/OpenRLHF", "OpenRLHF 项目"],
+    ["https://github.com/volcengine/verl", "verl 项目"]
+  ] : source ? [source] : [];
+  const siblings = name.parentNode.childNodes;
+  for (const [url, caption] of [...sources].reverse()) {
+    const link = get(parse(`<a class="related-source" href="${url}">${caption}</a>`), n => n.tagName === "a");
+    if (!link) continue;
+    link.parentNode = name.parentNode;
+    siblings.splice(siblings.indexOf(name) + 1, 0, link);
+  }
 }

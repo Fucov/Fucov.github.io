@@ -45,9 +45,22 @@ edit("src/config/ui.ts", s => s.replace("lang: 'en'", "lang: 'zh-CN'")
   .replace("backToTop: 'Back to top'", "backToTop: '返回顶部'"));
 edit("src/lib/frontier-source.ts", s => s.replace('const markdownRequire = createRequire(astroRequire.resolve("@astrojs/markdown-remark"));', 'const markdownRequire = createRequire(localRequire.resolve("@astrojs/markdown-remark"));')
   .replace('const astroRequire = createRequire(localRequire.resolve("astro"));\n', '')
-  .replace('  clean(main);', '  clean(main);\n  translate(main);'));
+  .replaceAll('  clean(main);', '  clean(main);\n  translate(main);'));
 const sourcePath = resolve(out, "src/lib/frontier-source.ts");
 const translate = readFileSync("chapter-overlay/translate-report.txt", "utf8");
 writeFileSync(sourcePath, readFileSync(sourcePath, "utf8") + "\n" + translate);
 edit("src/lib/posts-core.ts", s => s.replace("url: `/post/${entry.id}/`,", "url: /^learning-daily-\\d{4}-\\d{2}-\\d{2}$/.test(entry.id) ? `/frontier/${entry.id.slice(-10)}/` : `/posts/${entry.id}/`,"));
 edit("astro.config.mjs", s => s.replace("    '/1/': '/',", "    '/1/': '/',\n    '/posts/': '/archive/',\n    '/archives/': '/archive/',\n    '/tags/': '/archive/tag/',\n    '/learning/': '/frontier/',"));
+// Use document navigation: Swup's client-side swap can intercept back/forward
+// across legacy report documents which do not share the Chapter stylesheet head.
+edit("astro.config.mjs", s => {
+  const result = s.replace(/^import swup from '@swup\/astro';\r?\n/m, "")
+    .replace(/integrations: \[swup\(\{[\s\S]*?\}\), ExpressiveCode\(/, "integrations: [ExpressiveCode(");
+  assert(!result.includes("swup("), "Chapter integration changed; review native navigation patch");
+  return result;
+});
+edit("src/scripts/main.ts", s => s.replace("import { initRailEnter } from './rail-enter';\n", "")
+  .replace(/type SwupLike = \{[\s\S]*?\n\};\n/, "")
+  .replace(/\/\/ PhotoSwipe registers[\s\S]*$/, "initPhotoSwipe();\n"));
+edit("src/scripts/photoswipe.ts", s => s.replace("['/post/', '/about']", "['/post/', '/posts/', '/about']")
+  .replace(/export function initPhotoSwipe\(\): void \{[\s\S]*$/, "export function initPhotoSwipe(): void {\n  if (!lightbox) createPhotoSwipe();\n}\n"));

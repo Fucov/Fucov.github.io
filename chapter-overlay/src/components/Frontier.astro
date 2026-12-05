@@ -29,7 +29,7 @@ const statsNames: Record<string,string> = { "PART I · Inference & Serving":"推
     <header class="edition-head">
       <p class="edition-eyebrow">LLM SYSTEMS RESEARCH DAILY</p>
       <h1>每日前沿</h1>
-      {date && <p class="edition-date"><time datetime={date}>{date}</time><span>北京时间</span><a href={`/frontier/${date}.html`} download={`LLM-Systems-Research-Daily-${date}.html`}>下载原始 HTML</a></p>}
+      {date && <p class="edition-date"><time datetime={date}>{date}</time><span>北京时间</span><a href={`/downloads/frontier/${date}.html`} download={`LLM-Systems-Research-Daily-${date}.html`}>下载原始 HTML</a></p>}
       {report && report.mastheadIds.map(id => <span id={id}></span>)}
     </header>
     <details class="edition-archive">

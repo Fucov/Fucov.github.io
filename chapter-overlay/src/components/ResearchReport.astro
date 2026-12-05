@@ -1,0 +1,45 @@
+---
+import Layout from "../layouts/Layout.astro";
+import NavRail from "./rail/NavRail.astro";
+import ChapterToc from "./post/ChapterToc.astro";
+import PostBody from "./post/PostBody.astro";
+import { readResearch } from "../lib/frontier-source";
+import "../styles/frontier-chapter.css";
+interface Props { title: string; description: string; source: string }
+const { title, description, source } = Astro.props;
+const report = readResearch(source);
+if (!report) throw new Error("Missing research source: " + source);
+const chapters = report.sections.map(({ id, title }) => ({ depth: 2, slug: id, text: title }));
+---
+<Layout variant="post" current="posts" {title} {description}>
+  <NavRail slot="left" variant="compact" />
+  <article class="frontier-edition chapter-research">
+    <header class="edition-head">
+      <p class="edition-eyebrow">研究综述</p>
+      <h1>{title}</h1>
+      <p>{report.lead || description}</p>
+      <p class="edition-date"><a href={`/downloads/research/${source}.html`} download>下载原始交互版 HTML</a></p>
+      <search class="research-filter">
+        <label for="research-filter">筛选本篇的论文</label>
+        <input type="search" id="research-filter" placeholder="输入论文名、作者或技术关键词" />
+        <small data-research-count aria-live="polite"></small>
+      </search>
+    </header>
+    <PostBody><div class="research-reading" set:html={report.html} /></PostBody>
+  </article>
+  {chapters.length >= 2 && <ChapterToc slot="right" headings={chapters} />}
+</Layout>
+<script>
+  const input = document.querySelector<HTMLInputElement>("#research-filter");
+  const count = document.querySelector("[data-research-count]");
+  const cards = Array.from(document.querySelectorAll<HTMLElement>(".research-reading .paper"))
+    .map(card => ({ card, words: (card.textContent ?? "").toLocaleLowerCase() }));
+  const sync = () => {
+    const query = input?.value.trim().toLocaleLowerCase() ?? "";
+    for (const { card, words } of cards) card.hidden = !words.includes(query);
+    if (count) count.textContent = `${cards.filter(({ card }) => !card.hidden).length} / ${cards.length} 项`;
+  };
+  input?.addEventListener("input", sync);
+  window.addEventListener("pageshow", sync);
+  sync();
+</script>
