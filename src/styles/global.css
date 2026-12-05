@@ -6,24 +6,27 @@
 
 :root,
 html[data-theme="light"] {
-  --background: #fdfdfd;
-  --foreground: #282728;
-  --accent: #006cac;
-  --muted: #e6e6e6;
-  --border: #ece9e9;
+  --background: #fafafc;
+  --foreground: #1d1d1f;
+  --accent: #215daa;
+  --muted: #efeff4;
+  --border: #dedfe6;
+  --text-secondary: #555961;
+  --font-editorial: "Iowan Old Style", "Noto Serif CJK SC", "Songti SC", Georgia, serif;
 }
 
 html[data-theme="dark"] {
-  --background: #212737;
-  --foreground: #eaedf3;
-  --accent: #ff6b01;
-  --muted: #343f60;
-  --border: #ab4b08;
+  --background: #1a1b26;
+  --foreground: #d3ddfa;
+  --accent: #a1bffd;
+  --muted: #24283b;
+  --border: #383e54;
+  --text-secondary: #aab4ce;
 }
 
 @theme inline {
   --font-app:
-    "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
+    system-ui, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
     "Noto Sans CJK SC", system-ui, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -55,7 +58,7 @@ html[data-theme="dark"] {
 }
 
 @utility max-w-app {
-  @apply max-w-3xl;
+  max-width: 72rem;
 }
 
 @utility app-layout {
@@ -86,7 +89,7 @@ html[data-theme="dark"] {
 }
 
 .active-nav {
-  @apply underline decoration-wavy decoration-2 underline-offset-8;
+  @apply text-accent underline decoration-2 underline-offset-8;
 }
 
 /* Source: https://piccalil.li/blog/a-more-modern-css-reset/ */

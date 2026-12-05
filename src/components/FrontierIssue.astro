@@ -1,0 +1,138 @@
+---
+import { getIssues, issuePath, readIssue } from "@/utils/frontier";
+import Layout from "@/layouts/Layout.astro";
+import Header from "@/components/Header.astro";
+import Footer from "@/components/Footer.astro";
+import "@/styles/frontier.css";
+
+interface Props {
+  date?: string;
+  archive?: boolean;
+  alias?: boolean;
+}
+const { archive = false, alias = false, date: requested } = Astro.props;
+const issues = await getIssues();
+const date = requested ?? issues[0]?.date;
+const position = issues.findIndex(issue => issue.date === date);
+const current = issues[position];
+const newer = position > 0 ? issues[position - 1] : undefined;
+const older = position >= 0 ? issues[position + 1] : undefined;
+const report = date ? readIssue(date) : undefined;
+const groups = Map.groupBy(issues, issue => issue.date.slice(0, 7));
+const day = date?.slice(-2);
+const december4 = date === "2026-12-04";
+const stats = report?.summary.map(({ value, label }) => ({
+  value, label: /PART I · /.test(label) ? "推理与服务" :
+    /PART II · /.test(label) ? "训练与后训练" :
+    /PART III · /.test(label) ? "实验室独立项" : label,
+})) ?? [];
+const picks = [
+  { id: "dstreamer", name: "DStreamer", text: "推测解码复用目标模型 KV，缩短在线 RL 的 rollout。", result: "1.93–2.15×", context: "8×H100 同步 RLVR 端到端" },
+  { id: "xpool", name: "XPool", text: "HBM 与 DRAM 不再重复存同一份 KV，把两层容量都用起来。", result: "+62.6%", context: "吞吐最高增幅，对照同引擎 GPU-only" },
+  { id: "xinfer", name: "xInfer", text: "离线批次后半程重组 TP / DP，减少长请求拖尾。", result: "1.46×", context: "对照 vLLM 的端到端最高值" },
+];
+const overview = december4
+  ? "推理侧的两条主线：让 KV 占用更少容量，让长尾请求更早结束。后训练侧则把重心放在 rollout：生成得更快、采样预算分得更准，以及验证奖励是否可靠。"
+  : report?.lead || current?.description;
+const metadata = report?.metadata && JSON.stringify(report.metadata).replaceAll("<", "\\u003c");
+---
+<Layout
+  title={archive ? "每日前沿 · Fucov" : `每日前沿 · ${date} | Fucov`}
+  description={current?.description ?? "大模型系统研究日报与往期归档"}
+  canonicalURL={archive || !date ? undefined : new URL(issuePath(date), Astro.url).href}
+>
+  <Header />
+  {metadata && <script is:inline type="application/json" id="report-metadata" set:html={metadata} />}
+  <main id="main-content" class="frontier-shell">
+    <aside class="frontier-rail" aria-label="日报日期归档" data-pagefind-ignore>
+      <a class="frontier-brand" href="/frontier/">每日前沿<span>LLM SYSTEMS RESEARCH</span></a>
+      <details class="frontier-mobile-dates" open>
+        <summary>往期日报 · {issues.length} 期</summary>
+        <div class="frontier-dates">
+          {[...groups].map(([month, list]) => (
+            <details open={month === date?.slice(0, 7)}>
+              <summary>{month.replace("-", " 年 ")} 月 <span>{list.length}</span></summary>
+              <ul>{list.map(issue => (
+                <li><a href={issuePath(issue.date)} aria-current={issue.date === date ? "date" : undefined}>
+                  <time datetime={issue.date}>{issue.date.slice(-2)}</time><span>{issue.description}</span>
+                </a></li>
+              ))}</ul>
+            </details>
+          ))}
+        </div>
+      </details>
+    </aside>
+    <div class="frontier-paper" data-pagefind-body={!archive && !alias ? true : undefined}>
+      {date && (
+        <>
+          <header class="issue-masthead">
+            <nav class="issue-editions" aria-label="相邻日报">
+              <a href="/frontier/">日报总览</a>
+              {older && <a href={issuePath(older.date)}>较早 · {older.date.slice(5)}</a>}
+              {newer && <a href={issuePath(newer.date)}>较新 · {newer.date.slice(5)}</a>}
+              <a class="issue-download" href={`/frontier/${date}.html`} download={`LLM-Systems-Research-Daily-${date}.html`}>下载原始 HTML</a>
+            </nav>
+            {report?.mastheadIds.map(id => <span id={id}></span>)}
+            <div class="issue-nameplate">
+              <div class="issue-name"><p>LLM SYSTEMS RESEARCH DAILY</p><h1>每日前沿</h1></div>
+              <time class="issue-date" datetime={date}><strong>{day}</strong><span>{date.slice(0, 7).replace("-", " / ")}<br />北京时间</span></time>
+            </div>
+            <div class="issue-facts">
+              <span><time datetime={date}>{date}</time></span>
+              {stats.map(stat => <span><b>{stat.value}</b> {stat.label}</span>)}
+              {december4 && <span><b>4</b> 实验室交叉信号</span>}
+            </div>
+          </header>
+          <section class="issue-lead">
+            <p class="issue-kicker">本期头条</p>
+            <h2>{december4 ? "KV 去重、长尾调度与 RL 采样" : "本期研究速览"}</h2>
+            <p>{overview}</p>
+          </section>
+          {december4 && (
+            <section class="issue-picks" id="top" aria-labelledby="issue-picks-heading">
+              <h2 id="issue-picks-heading">三条必读</h2>
+              {picks.map((pick, i) => <a href={`#${pick.id}`}>
+                <span class="issue-rank">0{i + 1}</span>
+                <span><b>{pick.name}</b><small>{pick.text}</small></span>
+                <span><strong>{pick.result}</strong><small>{pick.context}</small></span>
+              </a>)}
+            </section>
+          )}
+          {report?.sections.length ? <nav class="issue-contents" aria-label="本期版面">
+            <span>本期版面</span>
+            {report.sections.map(section => <a href={`#${section.id}`}>{section.title}</a>)}
+          </nav> : null}
+          {december4 && <section class="issue-rl" aria-labelledby="issue-rl-heading">
+            <p class="issue-kicker">专题 · RL INFRA</p><h2 id="issue-rl-heading">同一条训练链路，三个优化点</h2>
+            <ol><li><a href="#dstreamer">更快生成轨迹 · DStreamer</a></li><li><a href="#carat">按 token 成本分配样本 · CARAT</a></li><li><a href="#tmin">用验证器检查奖励 · TMin</a></li></ol>
+            <figure class="issue-flow">
+              <svg viewBox="0 0 690 64" role="img" aria-labelledby="flow-title">
+                <title id="flow-title">DStreamer 机制：目标模型 KV 提供给扩散草稿适配器，产生候选后由目标模型验证。</title>
+                <g class="flow-box"><rect x="1" y="3" width="208" height="58" rx="4" /><rect x="241" y="3" width="208" height="58" rx="4" /><rect x="481" y="3" width="208" height="58" rx="4" /></g>
+                <path d="M215 32h20m-6-6 6 6-6 6m226-6h20m-6-6 6 6-6 6" />
+                <g text-anchor="middle"><text x="105" y="38">目标模型 KV</text><text x="345" y="38">适配器提议 token</text><text x="585" y="38">目标模型验证</text></g>
+              </svg>
+              <figcaption>编辑示意：DStreamer 不另外维护草稿模型的 KV。<a href="https://arxiv.org/abs/2612.04814">论文来源</a></figcaption>
+            </figure>
+            <p>专题是原有入选项的交叉导读，不重复计数。</p>
+          </section>}
+          {report ? <div class="issue-body" set:html={report.html} /> :
+            <p><a href={`/frontier/${date}.html`}>这期可在原始 HTML 中阅读。</a></p>}
+        </>
+      )}
+      {!date && <h1>暂无日报</h1>}
+    </div>
+  </main>
+  <Footer />
+</Layout>
+
+<script>
+  document.addEventListener("astro:page-load", () => {
+    const dates = document.querySelector<HTMLDetailsElement>(".frontier-mobile-dates");
+    if (dates) dates.open = matchMedia("(min-width: 911px)").matches;
+  });
+  matchMedia("(min-width: 911px)").addEventListener("change", ({ matches }) => {
+    const dates = document.querySelector<HTMLDetailsElement>(".frontier-mobile-dates");
+    if (dates) dates.open = matches;
+  });
+</script>

@@ -1,6 +1,8 @@
 ---
 import { type CollectionEntry, getCollection } from "astro:content";
 import PostDetails from "@/layouts/PostDetails.astro";
+import FrontierIssue from "@/components/FrontierIssue.astro";
+import { dailyDate } from "@/utils/frontier";
 import getSortedPosts from "@/utils/getSortedPosts";
 import filterRealPosts from "@/utils/filterRealPosts";
 import { getPath } from "@/utils/getPath";
@@ -22,9 +24,10 @@ export async function getStaticPaths() {
 }
 
 const { post } = Astro.props;
+const date = dailyDate(post.id, post.data.tags);
 
 const posts = filterRealPosts(await getCollection("blog"));
 const sortedPosts = getSortedPosts(posts);
 ---
 
-<PostDetails post={post} posts={sortedPosts} />
+{date ? <FrontierIssue {date} alias /> : <PostDetails post={post} posts={sortedPosts} />}

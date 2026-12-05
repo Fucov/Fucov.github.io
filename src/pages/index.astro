@@ -3,68 +3,68 @@ import { getCollection } from "astro:content";
 import Layout from "@/layouts/Layout.astro";
 import Header from "@/components/Header.astro";
 import Footer from "@/components/Footer.astro";
-import LinkButton from "@/components/LinkButton.astro";
 import Card from "@/components/Card.astro";
-import HomeIntro from "@/components/HomeIntro.astro";
-import FeaturedProjects from "@/components/FeaturedProjects.astro";
 import getSortedPosts from "@/utils/getSortedPosts";
-import IconArrowRight from "@/assets/icons/IconArrowRight.svg";
 import { SITE } from "@/config";
+import { getIssues, issuePath } from "@/utils/frontier";
 
 const posts = await getCollection("blog");
 
 const sortedPosts = getSortedPosts(posts);
-const featuredPosts = sortedPosts.filter(({ data }) => data.featured);
-const recentPosts = sortedPosts.filter(({ data }) => !data.featured);
+const essays = sortedPosts.filter(({ data }) => !data.tags.includes("learning-daily"));
+const lead = essays.find(({ data }) => data.featured) ?? essays[0];
+const recentPosts = essays.filter(post => post !== lead).slice(0, SITE.postPerIndex);
+const latest = (await getIssues())[0];
 ---
 
 <Layout>
   <Header />
-  <main id="main-content" data-layout="index" class="app-layout">
-    <HomeIntro />
-
-    {
-      featuredPosts.length > 0 && (
-        <section
-          id="featured"
-          class:list={[
-            "pt-12 pb-6",
-            { "border-b border-border": recentPosts.length > 0 },
-          ]}
-        >
-          <h2 class="text-2xl font-semibold tracking-wide">Featured Posts</h2>
-          <ul>
-            {featuredPosts.map(data => (
-              <Card variant="h3" {...data} />
-            ))}
-          </ul>
+  <main id="main-content" data-layout="index" class="app-layout journal">
+    <section class="journal-banner">
+      <p>ENGINEERING NOTES / PERSONAL BLOG</p>
+      <h1>Fucov</h1>
+      <p>AI Infra · Search / Ads / Recommendation</p>
+    </section>
+    <div class="journal-grid">
+      <section id="recent-posts">
+        <div class="journal-head"><h2>文章</h2><a href="/posts/">全部文章</a></div>
+        {lead && <div id="featured" class="journal-lead"><div>精选文章</div><ul><Card variant="h3" {...lead} /></ul></div>}
+        <ul>{recentPosts.map(post => <Card variant="h3" {...post} />)}</ul>
+      </section>
+      <aside class="journal-side">
+        <section><p>RESEARCH DIGEST</p><h2><a href="/frontier/">每日前沿</a></h2>
+          {latest && <><p><time datetime={latest.date}>{latest.date}</time> · 最新一期</p><p class="journal-description">{latest.description}</p><a href={issuePath(latest.date)}>读最新日报</a></>}
         </section>
-      )
-    }
-
-    {
-      recentPosts.length > 0 && (
-        <section id="recent-posts" class="pt-12 pb-6">
-          <h2 class="text-2xl font-semibold tracking-wide">Recent Posts</h2>
-          <ul>
-            {recentPosts.map(
-              (data, index) =>
-                index < SITE.postPerIndex && <Card variant="h3" {...data} />
-            )}
-          </ul>
-        </section>
-      )
-    }
-
-    <div class="my-8 text-center">
-      <LinkButton href="/posts/">
-        All Posts
-        <IconArrowRight class="inline-block rtl:-rotate-180" />
-      </LinkButton>
+        <section><p>ABOUT THE BLOG</p><h2><a href="/about/">关于</a></h2><p class="journal-description">记录基础设施、推荐系统与智能体工程中的实践和思考。</p><a href="https://github.com/Fucov">GitHub</a></section>
+      </aside>
     </div>
   </main>
   <Footer />
 </Layout>
+
+<style>
+  .journal {padding-bottom:3rem}
+  .journal-banner {margin-top:1rem;border:1px solid var(--border);border-radius:12px;padding:clamp(1.45rem,5vw,3.85rem);
+    background:radial-gradient(ellipse at 77% 32%, color-mix(in srgb,var(--accent) 18%,transparent),transparent 65%),
+    repeating-linear-gradient(90deg,transparent 0 31px,var(--border) 31px 32px),
+    repeating-linear-gradient(0deg,transparent 0 31px,var(--border) 31px 32px),var(--background)}
+  .journal-banner h1 {font:760 clamp(3.8rem,10vw,7.2rem)/.99 var(--font-editorial);letter-spacing:-.065em;margin:.27rem 0 .5rem}
+  .journal-banner p:first-child,.journal-side section > p:first-child,.journal-lead > div {font-size:.73rem;color:var(--accent);letter-spacing:.11em;font-weight:750}
+  .journal-banner p:last-child {color:var(--text-secondary)}
+  .journal-grid {display:grid;grid-template-columns:minmax(0,1fr) minmax(14rem,27%);gap:clamp(1.25rem,5vw,4.8rem);padding-top:1.7rem}
+  .journal-head {display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding-bottom:.6rem}
+  .journal-head h2,.journal-side h2 {font:700 1.48rem/1.3 var(--font-editorial)}
+  .journal-head a,.journal-side a:hover {color:var(--accent)}
+  .journal-lead {background:var(--muted);margin:.75rem 0 0;padding:.75rem 1rem 0;border-radius:8px}
+  .journal-lead :global(li) {border:0}
+  .journal-side section {border-bottom:1px solid var(--border);padding:0 0 1rem;margin:0 0 1rem}
+  .journal-side h2 {margin:.25rem 0 .45rem}
+  .journal-side p,.journal-side a {font-size:.9rem}
+  .journal-side h2 a {font-size:inherit}
+  .journal-side a:not(h2 a) {color:var(--accent)}
+  .journal-description {margin:.4rem 0;color:var(--text-secondary)}
+  @media(max-width:700px) { .journal-grid {grid-template-columns:1fr} .journal-side {display:grid;grid-template-columns:1fr;gap:.65rem} }
+</style>
 
 <script>
   document.addEventListener("astro:page-load", () => {

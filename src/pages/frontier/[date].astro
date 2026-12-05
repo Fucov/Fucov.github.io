@@ -1,0 +1,10 @@
+---
+import FrontierIssue from "@/components/FrontierIssue.astro";
+import { getIssues } from "@/utils/frontier";
+
+export async function getStaticPaths() {
+  return (await getIssues()).map(({ date }) => ({ params: { date }, props: { date } }));
+}
+const { date } = Astro.props;
+---
+<FrontierIssue {date} />
