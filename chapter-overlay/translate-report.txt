@@ -1,0 +1,24 @@
+const labels: Record<string, string> = {
+  "Publication": "发表信息", "Authors": "作者", "Affiliations": "所属机构",
+  "Institutions / Labs": "机构 / 实验室", "Publish Date": "公开日期", "Venue": "发表渠道",
+  "Abstract": "摘要", "Original Abstract Summary": "英文摘要概述", "Chinese Summary": "中文摘要",
+  "Technical Analysis": "技术拆解", "Problem": "解决什么问题", "Method": "方法",
+  "Architecture": "系统架构", "Key Innovation": "关键创新",
+  "Experiment": "实验设置", "Experiments": "实验设置", "Key Results": "关键结果",
+  "Editorial Assessment": "编辑评估", "Why It Matters": "为什么值得读",
+  "Limitations": "局限和适用边界", "Related Work": "相关工作",
+  "Editor Note": "编辑点评", "Research Score": "研究评分", "Score Breakdown": "评分明细",
+  "Source URLs": "一手资料", "Notes": "备注",
+  "LLM Inference & Serving": "推理与服务", "LLM Training & Post-training": "训练与后训练",
+  "Frontier Lab Watch": "前沿实验室动态", "Trend Signals": "趋势信号", "Archive & Audit": "归档与筛选说明",
+};
+function translate(node: Element) {
+  if (["h2","h3","h4","h5","h6","summary","small","b","strong"].includes(node.tagName)) {
+    const words = textOf(node).trim();
+    if (labels[words] && node.childNodes.length === 1 && node.childNodes[0].nodeName === "#text")
+      node.childNodes[0].value = labels[words];
+    if (node.tagName === "small" && /Publication.*Technical Analysis/.test(words) && node.childNodes[0]?.nodeName === "#text")
+      node.childNodes[0].value = "发表信息 · 技术拆解 · 评估与相关工作";
+  }
+  for (const child of node.childNodes.filter(element)) translate(child);
+}

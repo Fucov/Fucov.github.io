@@ -22,31 +22,43 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+      - name: Checkout pinned Chapter theme
+        uses: actions/checkout@v6
         with:
-          version: 10.11.1
+          repository: AndyWang505/astro-theme-chapter
+          ref: 57a0aeedacefe71ccbe4f4887cd51576c6c582c1
+          path: .chapter-upstream
+          persist-credentials: false
 
       - name: Setup Node
         uses: actions/setup-node@v6
         with:
-          node-version: "22"
-          cache: "pnpm"
+          node-version: "24"
+
+      - name: Prepare Chapter site
+        run: node scripts/prepare-chapter.mjs .chapter-upstream
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: .chapter-site/package.json
 
       - name: Setup Pages
         id: pages
         uses: actions/configure-pages@v5
 
       - name: Install dependencies
+        working-directory: .chapter-site
         run: pnpm install --frozen-lockfile
 
       - name: Build with Astro
+        working-directory: .chapter-site
         run: pnpm build
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: ./dist
+          path: ./.chapter-site/dist
 
   deploy:
     environment:

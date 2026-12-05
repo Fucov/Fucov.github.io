@@ -1,0 +1,16 @@
+---
+import { type CollectionEntry, render } from "astro:content";
+import { getPublishedEntries } from "../../lib/posts";
+import BlogPost from "../../layouts/Post.astro";
+import Frontier from "../../components/Frontier.astro";
+
+export async function getStaticPaths() {
+  return (await getPublishedEntries()).map(post => ({ params: { slug: post.id }, props: post }));
+}
+type Props = CollectionEntry<"blog">;
+const post = Astro.props;
+const daily = /^learning-daily-\d{4}-\d{2}-\d{2}$/.test(post.id);
+const content = daily ? undefined : await render(post);
+const Content = content?.Content;
+---
+{daily ? <Frontier date={post.id.slice(-10)} /> : Content && <BlogPost entry={post}><Content /></BlogPost>}

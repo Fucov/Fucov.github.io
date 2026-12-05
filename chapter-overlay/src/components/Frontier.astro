@@ -1,0 +1,67 @@
+---
+import Layout from "../layouts/Layout.astro";
+import NavRail from "./rail/NavRail.astro";
+import ChapterToc from "./post/ChapterToc.astro";
+import { issues, readIssue, issuePath } from "../lib/frontier";
+import "../styles/frontier-chapter.css";
+
+interface Props { date?: string }
+const { date: asked } = Astro.props;
+const all = await issues();
+const date = asked ?? all[0]?.date;
+const item = all.find(issue => issue.date === date);
+const report = date && readIssue(date);
+const chapters = report ? report.sections.map(({ id, title }) => ({ depth: 2, slug: id, text: title })) : [];
+const groups = Map.groupBy(all, issue => issue.date.slice(0, 7));
+const spotlight = date === "2026-12-04";
+if (spotlight) chapters.unshift({ depth: 2, slug: "top", text: "本期重点" }, { depth: 2, slug: "paper-figures", text: "论文原图" });
+const metadata = report && report.metadata && JSON.stringify(report.metadata).replaceAll("<", "\\u003c");
+const figures = [
+  { title: "XPool：解码批次增大后，吞吐如何变化？", image: "https://arxiv.org/html/2612.05921v1/figures/fig1-decode-scaling-new.png", source: "https://arxiv.org/html/2612.05921v1#S3.F1", alt: "XPool 论文图 1(a)：解码吞吐随批次变化", lesson: "先看横轴的解码批量，再比较吞吐趋势。这张图不是端到端的 SGLang+HiSparse 对照。", author: "XPool 论文作者 · 图 1(a)" },
+  { title: "xInfer：弹性 TP / DP 插在离线服务的哪里？", image: "https://arxiv.org/html/2612.05145v1/overview.png", source: "https://arxiv.org/html/2612.05145v1#S1.F1", alt: "xInfer 论文图 1：离线推理工作流及弹性并行系统", lesson: "对照固定批次输入、引擎调度和并行度切换，辨认优化目标是整批完成时间，而不是交互请求的首 token。", author: "xInfer 论文作者 · 图 1" },
+];
+const statsNames: Record<string,string> = { "PART I · Inference & Serving":"推理", "PART II · Training & Post-training":"训练", "PART III · Independent":"实验室独立项" };
+---
+<Layout variant="post" current="frontier" title={date ? `每日前沿 · ${date}` : "每日前沿"} description={item?.description}>
+  <NavRail slot="left" variant="compact" />
+  {metadata && <script is:inline type="application/json" id="report-metadata" set:html={metadata} />}
+  <article class="frontier-edition">
+    <header class="edition-head">
+      <p class="edition-eyebrow">LLM SYSTEMS RESEARCH DAILY</p>
+      <h1>每日前沿</h1>
+      {date && <p class="edition-date"><time datetime={date}>{date}</time><span>北京时间</span><a href={`/frontier/${date}.html`} download={`LLM-Systems-Research-Daily-${date}.html`}>下载原始 HTML</a></p>}
+      {report && report.mastheadIds.map(id => <span id={id}></span>)}
+    </header>
+    <details class="edition-archive">
+      <summary>往期日报 <span>{all.length} 期</span></summary>
+      {[...groups].map(([month, list]) => <details open={month === date?.slice(0, 7)}>
+        <summary>{month}</summary><ul>{list.map(issue => <li><a href={issuePath(issue.date)} aria-current={issue.date === date ? "date" : undefined}>{issue.date.slice(-2)} 日</a></li>)}</ul>
+      </details>)}
+    </details>
+    {spotlight && <section class="edition-lead" id="top">
+      <p class="edition-eyebrow">本期重点</p>
+      <h2>KV 去重、离线长尾与 RL 采样</h2>
+      <p>推理部分最值得对照的是「减少重复驻留」和「动态调整并行度」；后训练部分则把 rollout 拆成三个问题：生成速度、采样分配和奖励质量。</p>
+      <ul>
+        <li><a href="#dstreamer">DStreamer</a><span><strong>1.93–2.15×</strong>，8×H100 的同步 RLVR 端到端加速。</span></li>
+        <li><a href="#xpool">XPool</a><span><strong>最高 +62.6%</strong> 吞吐，对照同引擎 GPU-only。</span></li>
+        <li><a href="#xinfer">xInfer</a><span><strong>最高 1.46×</strong> 离线端到端速度，对照 vLLM。</span></li>
+      </ul>
+      <p class="edition-muted">这是论文各自报告的结果，不代表同一实验条件。</p>
+    </section>}
+    {!spotlight && item && <p class="edition-intro">{report && report.lead || item.description}</p>}
+    {report && <dl class="edition-facts">{report.summary.map(({ value, label }) => <div><dt>{statsNames[label] ?? label}</dt><dd>{value}</dd></div>)}</dl>}
+    {spotlight && <section aria-labelledby="paper-figures" class="edition-figures">
+      <p class="edition-eyebrow">读图</p><h2 id="paper-figures">两张原图：吞吐曲线与并行架构</h2>
+      {figures.map(figure => <figure>
+        <h3>{figure.title}</h3>
+        <a href={figure.source}><img src={figure.image} loading="lazy" decoding="async" referrerpolicy="no-referrer" alt={figure.alt} /></a>
+        <figcaption>{figure.lesson} <a href={figure.source}>{figure.author}</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></figcaption>
+      </figure>)}
+      <p class="edition-muted">DStreamer：<a href="https://arxiv.org/html/2612.04814v1">论文架构图</a> · <a href="https://github.com/apple-aiml-research/ml-dStreamer#readme">作者 RLVR 动图</a>。未将这两张图转载到站内。</p>
+    </section>}
+    {report ? <div class="report-reading" set:html={report.html} /> : date &&
+      <p><a href={`/frontier/${date}.html`}>打开该期原始报告</a></p>}
+  </article>
+  {chapters.length >= 2 && <ChapterToc slot="right" headings={chapters} />}
+</Layout>
