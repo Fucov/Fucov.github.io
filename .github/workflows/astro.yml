@@ -35,6 +35,14 @@ jobs:
         with:
           node-version: "24"
 
+      - name: Verify Frontier report templates
+        run: |
+          node scripts/test-frontier-report.mjs
+          for issue in data/frontier/weekly/*.json; do
+            date="$(basename "$issue" .json)"
+            node scripts/render-frontier-report.mjs "$issue" "public/frontier/weekly/$date.html" --check
+          done
+
       - name: Prepare Chapter site
         run: node scripts/prepare-chapter.mjs .chapter-upstream
 

@@ -1,0 +1,58 @@
+{
+  "kind": "weekly",
+  "startDate": "2026-12-11",
+  "date": "2026-12-17",
+  "generatedAt": "2026-12-18T11:49:03+08:00",
+  "lead": "本周最值得读的三项工作，都在避免为隔离或恢复付出整份状态的成本：推理共享专家和空闲显存，异步 RL 共批但不混用策略版本，训练故障则只替换坏节点。",
+  "inclusionBasis": "北京时间 2026-12-11 至 2026-12-17，首末日均包括。根据已发布日报的稳定 ID 汇总候选，并用论文原文复核结果。",
+  "deduplication": "按 arXiv ID 合并实验室交叉信号和日报引用，每项精选只出现一次。",
+  "audit": "覆盖 12.11–12.17（含首末日）。该窗口归档中有 6 期日报、34 个独立候选；12.13 是零入选期，12.15 无已刊日报，不将缺刊当作零新增。本期按贡献独立性、实验可信度和可迁移性精选，不追求按日平均分配，也不把不同论文的倍数放在同一性能排行。",
+  "highlights": ["pd-next", "coroll", "flashfix"],
+  "items": [
+    {
+      "id": "pd-next", "stableId": "arxiv:2612.26609",
+      "title": "PD Next：分开注意力，但让 Prefill 和 Decode 共用专家",
+      "shortName": "PD Next", "highlight": "长上下文 MoE 的 P/D/F 拓扑；特定 AgentX 实验 SLA 内 goodput 为对照的 1.73×。",
+      "originalTitle": "PD Next: Reconciling Prefill and Decode for High-Goodput Sparse-Attention MoE Serving",
+      "tags": ["推理与服务", "MoE", "KV 容量"],
+      "method": "Prefill 和 Decode 使用独立注意力路径，共用专家卡；将三类卡的闲置 HBM 汇成一个 KV 池，并在 CUDA Graph 边界为解码让行。",
+      "result": "单节点 8 张 NVLink GPU，GLM-5.3 744B NVFP4，AgentX 回放，TTFT ≤ 10 秒、TPOT ≤ 20 毫秒时，论文报告 SLA 内 goodput 为最强 cache-aware 1P1D 对照的 1.73×。",
+      "why": "给出了比“是否做 P/D 拆分”更具体的选择：只隔离延迟敏感的计算，共享占用显存的专家与 KV 空间。",
+      "limit": "端到端结果限单节点 NVLink；不能直接外推到跨节点通信和其他并发形态。",
+      "links": [{"label":"论文","url":"https://arxiv.org/abs/2612.26609"}],
+      "daily": {"date":"2026-12-17","id":"pd-next"}
+    },
+    {
+      "id": "coroll", "stableId": "arxiv:2612.16393",
+      "title": "CoRoll：让新旧策略共批，不打断旧轨迹",
+      "shortName": "CoRoll", "highlight": "混合策略版本共批，保留每条轨迹的版本一致性。",
+      "originalTitle": "CoRoll: Fast and Memory-Efficient Mixed-Version Rollout for Asynchronous RL Post-Training",
+      "tags": ["后训练", "异步 RL", "混合版本 Rollout"],
+      "method": "每条轨迹绑定采样时的策略版本；用一个稠密旧版本作为锚点，串联保存后续版本的稀疏 BF16 权重更新，同一实例共批执行。",
+      "result": "在论文的数学与代码任务、2B–8B 模型、8–64 GPU 范围内，rollout 吞吐相对 Laminar 最高为 2.90×；这个峰值不是所有设置的端到端训练加速。",
+      "why": "把一致性边界从整台推理实例缩到每条轨迹，有机会同时减少尾部空转和 KV 重建。",
+      "limit": "收益依赖相邻策略权重改动足够稀疏；更大模型或更长版本链仍要验证重建与调度成本。",
+      "links": [{"label":"论文","url":"https://arxiv.org/abs/2612.16393"}],
+      "daily": {"date":"2026-12-11","id":"coroll"}
+    },
+    {
+      "id": "flashfix", "stableId": "arxiv:2612.24905",
+      "title": "FlashFix：训练故障时换节点，不重启整个任务",
+      "shortName": "FlashFix", "highlight": "SmartNIC 镜像梯度维护热备，论文报告恢复用时 0.4–14.1 秒。",
+      "originalTitle": "FlashFix: Live Failure Recovery for Distributed Training via Node Hot-Swapping",
+      "tags": ["训练系统", "SmartNIC", "故障恢复"],
+      "method": "SmartNIC 在关键路径外镜像已规约梯度，热备执行相同优化器更新；中断时回退未完成步骤，只修复相关连接并热换节点。",
+      "result": "作者对六个视觉与语言模型报告恢复用时 0.4–14.1 秒；主要测试床为四个训练节点加一个热备，每节点一张 A100 80 GB，100 Gb/s RoCE。另有独立扩展测试。",
+      "why": "把恢复路径从“全任务保存和重载”改为“维持可接替状态、局部修复”，比单纯提高 checkpoint 写速更有启发。",
+      "limit": "需要已配置的热备容量及兼容网络硬件；优化器回退和故障模式会限制可移植性。",
+      "links": [{"label":"论文","url":"https://arxiv.org/abs/2612.24905"}],
+      "daily": {"date":"2026-12-16","id":"flashfix"}
+    }
+  ],
+  "trends": [{
+    "title": "本周观察：隔离边界和共享边界可以不同",
+    "note": "PD Next 隔离注意力、共享专家；CoRoll 隔离轨迹的版本选择、共享执行批次；FlashFix 只隔离故障节点、保留其余训练状态。对应三种不同指标，不用倍数互相比较。",
+    "links": [{"label":"PD Next 原文","url":"https://arxiv.org/abs/2612.26609"},{"label":"CoRoll 原文","url":"https://arxiv.org/abs/2612.16393"},{"label":"FlashFix 原文","url":"https://arxiv.org/abs/2612.24905"}]
+  }],
+  "archive": [{"date":"2026-12-11","title":"12.11"},{"date":"2026-12-12","title":"12.12"},{"date":"2026-12-13","title":"12.13"},{"date":"2026-12-14","title":"12.14"},{"date":"2026-12-16","title":"12.16"},{"date":"2026-12-17","title":"12.17"}]
+}

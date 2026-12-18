@@ -40,11 +40,28 @@ for (const route of ["index.html", "frontier/index.html", "posts/moe-ep-four-pap
 }
 const sample = readFileSync(resolve(dist, "frontier/2026-12-04/index.html"), "utf8");
 assert(sample.includes("data-toc") && sample.includes("评分明细") && sample.includes('class="related-source"'), "Missing December 4 regression markers");
-assert(!sample.includes('id="paper-figures"') && sample.includes('class="system-figure"'), "December 4 figures must follow their articles");
-const daily17 = readFileSync(resolve(dist, "frontier/2026-12-17/index.html"), "utf8");
-assert.equal((daily17.match(/<figure class="system-figure">/g) ?? []).length, 7, "December 17 project diagrams missing");
-const corrected = readFileSync(resolve(dist, "frontier/2026-12-16/index.html"), "utf8");
-const figures = [...corrected.matchAll(/<article class="item" id="[^"]+">(?:(?!<\/article>)[\s\S])*?<figure class="system-figure">\s*<svg\b/g)];
-assert.equal(figures.length, 9, "Each December 16 project must contain one system figure");
-assert(corrected.includes("https://github.com/NVlabs/SoloSpec") && corrected.includes('aria-label="本期重点"'), "Missing December 16 code or highlights");
+assert(!sample.includes('id="paper-figures"') && !sample.includes('class="system-figure"'), "Legacy December 4 drawings must not render");
+for (const [date, expected] of [["2026-12-16", 2], ["2026-12-17", 1]]) {
+  const issue = readFileSync(resolve(dist, "frontier", date, "index.html"), "utf8");
+  const original = readFileSync(resolve(dist, "downloads/frontier", date + ".html"), "utf8");
+  for (const html of [issue, original]) {
+    const cards = [...html.matchAll(/<article class="item" id="[^"]+">([\s\S]*?)<\/article>/g)];
+    let count = 0;
+    for (const [, card] of cards) {
+      const figures = [...card.matchAll(/<figure class="system-figure">([\s\S]*?)<\/figure>/g)];
+      assert(figures.length <= 1, "At most one official image per research card");
+      for (const [, fig] of figures) {
+        assert(/<img\b[^>]*src="https:\/\/raw\.githubusercontent\.com\//.test(fig) && fig.includes("官方原图") && !fig.includes("<svg"), "Not an attributed author image");
+        count++;
+      }
+      assert(!/<span class="label">[A-Za-z]/.test(card), "English research-card display label");
+    }
+    assert.equal(count, expected, "Official images missing: " + date);
+  }
+}
+const weeklyPath = resolve(dist, "frontier/weekly/2026-12-17.html");
+assert(existsSync(weeklyPath), "Weekly report missing");
+const weekly = readFileSync(weeklyPath, "utf8");
+assert(weekly.includes("每周汇总 · 12.11–12.17") && weekly.includes("2026-12-11.html#coroll"), "Weekly title or original daily anchor missing");
+assert(readFileSync(resolve(dist, "frontier/index.html"), "utf8").includes("/frontier/weekly/2026-12-17.html"), "Weekly report absent from frontier archive");
 console.log(`Verified ${count} themed legacy URLs and preserved each original HTML download.`);

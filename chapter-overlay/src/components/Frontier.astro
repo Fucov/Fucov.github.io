@@ -4,6 +4,8 @@ import NavRail from "./rail/NavRail.astro";
 import ChapterToc from "./post/ChapterToc.astro";
 import { issues, readIssue, issuePath } from "../lib/frontier";
 import "../styles/frontier-chapter.css";
+import { existsSync, readdirSync } from "node:fs";
+import { resolve } from "node:path";
 
 interface Props { date?: string }
 const { date: asked } = Astro.props;
@@ -13,6 +15,11 @@ const item = all.find(issue => issue.date === date);
 const report = date && readIssue(date);
 const chapters = report ? report.sections.map(({ id, title }) => ({ depth: 2, slug: id, text: title })) : [];
 const groups = Map.groupBy(all, issue => issue.date.slice(0, 7));
+const weeklyDir = resolve("public/frontier/weekly");
+const weekly = existsSync(weeklyDir) ? readdirSync(weeklyDir).flatMap(name => {
+  const date = /^(\d{4}-\d{2}-\d{2})\.html$/.exec(name)?.[1];
+  return date ? [date] : [];
+}).sort().reverse() : [];
 const spotlight = date === "2026-12-04";
 if (spotlight) chapters.unshift({ depth: 2, slug: "top", text: "本期重点" });
 const metadata = report && report.metadata && JSON.stringify(report.metadata).replaceAll("<", "\\u003c");
@@ -28,6 +35,10 @@ const statsNames: Record<string,string> = { "PART I · Inference & Serving":"推
       {date && <p class="edition-date"><time datetime={date}>{date}</time><span>北京时间</span><a href={`/downloads/frontier/${date}.html`} download={`LLM-Systems-Research-Daily-${date}.html`}>下载原始 HTML</a></p>}
       {report && report.mastheadIds.map(id => <span id={id}></span>)}
     </header>
+    {weekly.length > 0 && <details class="edition-archive" open={asked == null}>
+      <summary>每周汇总 <span>{weekly.length} 期</span></summary>
+      <ul>{weekly.map(end => <li><a href={`/frontier/weekly/${end}.html`}>每周汇总 · 截至 {end}</a></li>)}</ul>
+    </details>}
     <details class="edition-archive">
       <summary>往期日报 <span>{all.length} 期</span></summary>
       {[...groups].map(([month, list]) => <details open={month === date?.slice(0, 7)}>
