@@ -40,4 +40,8 @@ for (const route of ["index.html", "frontier/index.html", "posts/moe-ep-four-pap
 }
 const sample = readFileSync(resolve(dist, "frontier/2026-12-04/index.html"), "utf8");
 assert(sample.includes("data-toc") && sample.includes("评分明细") && sample.includes('class="related-source"'), "Missing December 4 regression markers");
+const corrected = readFileSync(resolve(dist, "frontier/2026-12-16/index.html"), "utf8");
+const figures = [...corrected.matchAll(/<article class="item" id="[^"]+">(?:(?!<\/article>)[\s\S])*?<figure class="system-figure">\s*<svg\b/g)];
+assert.equal(figures.length, 9, "Each December 16 project must contain one system figure");
+assert(corrected.includes("https://github.com/NVlabs/SoloSpec") && corrected.includes('aria-label="本期重点"'), "Missing December 16 code or highlights");
 console.log(`Verified ${count} themed legacy URLs and preserved each original HTML download.`);

@@ -54,7 +54,7 @@ export function textOf(n: Node | undefined): string {
   return n.value ?? n.childNodes?.map(textOf).join("") ?? "";
 }
 
-const allowed = new Set("a article section aside div nav header footer span p b strong i em small br hr h1 h2 h3 h4 h5 h6 details summary ol ul li dl dt dd time blockquote code pre table thead tbody tr th td caption figure figcaption img picture source sup sub kbd mark abbr".split(" "));
+const allowed = new Set("a article section aside div nav header footer span p b strong i em small br hr h1 h2 h3 h4 h5 h6 details summary ol ul li dl dt dd time blockquote code pre table thead tbody tr th td caption figure figcaption img picture source sup sub kbd mark abbr svg title rect text path".split(" "));
 function urlOkay(value: string) {
   return !/[\u0000-\u0020\\]/.test(value) && /^(?:#|\/(?!\/)|https?:\/\/)/i.test(value);
 }
@@ -63,6 +63,9 @@ function clean(node: Element) {
   for (const c of node.childNodes.filter(element)) {
     c.attrs = c.attrs.filter(({ name, value }) => {
       if (name === "href" || name === "src") return urlOkay(value);
+      if (["svg","rect","text","path","title"].includes(c.tagName) && /^(?:viewBox|xmlns|role|x|y|rx|d|fill|stroke|font-size)$/.test(name)) {
+        return !/url\s*\(/i.test(value);
+      }
       return /^(?:class|id|title|alt|open|width|height|loading|lang|aria-label|datetime|colspan|rowspan|scope)$/.test(name);
     });
     const href = c.attrs.find(a => a.name === "href");
@@ -147,5 +150,19 @@ export function readIssue(date: string) {
   }
   clean(main);
   const sections = collectSections(main);
-  return { html: serialize(main), lead, summary, sections, mastheadIds: [...new Set(mastheadIds)], metadata };
+  const counts = metadata?.counts as Record<string, number> | undefined;
+  if (!summary.length && counts) {
+    for (const [key, label] of [["partI", "推理"], ["partII", "训练"], ["partIII", "实验室信号"], ["independent", "独立入选"]]) {
+      if (typeof counts[key] === "number") summary.push({ value: String(counts[key]), label });
+    }
+  }
+  const must = heading && get(heading, el => hasClass(el, "must"));
+  const highlights = must?.childNodes.filter(element).flatMap(el => {
+    const href = attr(el,"href");
+    if (!href?.startsWith("#") || !get(main, e => attr(e,"id") === href.slice(1))) return [];
+    const name = textOf(get(el, e => e.tagName === "b")).trim();
+    const note = el.childNodes.filter(n => n.nodeName === "#text").map(textOf).join("").replace(/^\s*[·：:]\s*/,"").trim();
+    return name && note ? [{ href, name, note }] : [];
+  }).slice(0,3) ?? [];
+  return { html: serialize(main), lead, summary, highlights, sections, mastheadIds: [...new Set(mastheadIds)], metadata };
 }

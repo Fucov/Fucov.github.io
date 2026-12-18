@@ -60,6 +60,7 @@ const statsNames: Record<string,string> = { "PART I · Inference & Serving":"推
       </figure>)}
       <p class="edition-muted">DStreamer：<a href="https://arxiv.org/html/2612.04814v1">论文架构图</a> · <a href="https://github.com/apple-aiml-research/ml-dStreamer#readme">作者 RLVR 动图</a>。未将这两张图转载到站内。</p>
     </section>}
+    {!spotlight && report && report.highlights.length > 0 && <section class="edition-lead" aria-label="本期重点"><ul>{report.highlights.map(({ href, name, note }) => <li><a href={href}>{name}</a><span>{note}</span></li>)}</ul></section>}
     {report ? <div class="report-reading" set:html={report.html} /> : date &&
       <p><a href={`/frontier/${date}.html`}>打开该期原始报告</a></p>}
   </article>
