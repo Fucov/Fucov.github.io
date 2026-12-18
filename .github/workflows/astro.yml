@@ -38,6 +38,10 @@ jobs:
       - name: Verify Frontier report templates
         run: |
           node scripts/test-frontier-report.mjs
+          for issue in data/frontier/daily/*.json; do
+            date="$(basename "$issue" .json)"
+            node scripts/render-frontier-report.mjs "$issue" "public/frontier/$date.html" --check
+          done
           for issue in data/frontier/weekly/*.json; do
             date="$(basename "$issue" .json)"
             node scripts/render-frontier-report.mjs "$issue" "public/frontier/weekly/$date.html" --check
