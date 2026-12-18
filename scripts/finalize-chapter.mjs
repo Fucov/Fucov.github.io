@@ -40,6 +40,9 @@ for (const route of ["index.html", "frontier/index.html", "posts/moe-ep-four-pap
 }
 const sample = readFileSync(resolve(dist, "frontier/2026-12-04/index.html"), "utf8");
 assert(sample.includes("data-toc") && sample.includes("评分明细") && sample.includes('class="related-source"'), "Missing December 4 regression markers");
+assert(!sample.includes('id="paper-figures"') && sample.includes('class="system-figure"'), "December 4 figures must follow their articles");
+const daily17 = readFileSync(resolve(dist, "frontier/2026-12-17/index.html"), "utf8");
+assert.equal((daily17.match(/<figure class="system-figure">/g) ?? []).length, 7, "December 17 project diagrams missing");
 const corrected = readFileSync(resolve(dist, "frontier/2026-12-16/index.html"), "utf8");
 const figures = [...corrected.matchAll(/<article class="item" id="[^"]+">(?:(?!<\/article>)[\s\S])*?<figure class="system-figure">\s*<svg\b/g)];
 assert.equal(figures.length, 9, "Each December 16 project must contain one system figure");
