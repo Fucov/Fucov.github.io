@@ -3,6 +3,7 @@
   "date": "2026-12-18",
   "generatedAt": "2026-12-19T02:18:00+08:00",
   "previousDate": "2026-12-17",
+  "nextDate": "2026-12-19",
   "lead": "本日两条主线同时指向“把偏差变成显式系统约束”：推理侧开始管理工具等待、前缀缓存稳定性与 NIC 控制面，LLM RL 则把训练—推理数值差异和策略滞后直接写进执行契约或优化目标。",
   "inclusionBasis": "以 arXiv 在 2026-12-18 的首次公共列表为论文收录依据；GitHub Release 以 published_at 落在 2026-12-18 00:00–23:59（Asia/Shanghai）为准。arXiv 的 v1 提交时间另行披露，不把更早的提交时间误写成公开日。",
   "deduplication": "以 arXiv ID 和 GitHub repo+tag 去重，并与 GitHub main 报告 metadata 及固定 Notion 页折叠记录核对。In STeP 的初稿早在 2026-10-24 公开，未因 12-18 分类列表再次出现而重收；Prefix-Cache Thrashing 使用新 ID 并明确其取代的旧稿。",
