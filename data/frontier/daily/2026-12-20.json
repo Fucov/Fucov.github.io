@@ -1,0 +1,145 @@
+{
+  "kind": "daily",
+  "date": "2026-12-20",
+  "generatedAt": "2026-12-21T02:03:33+08:00",
+  "previousDate": "2026-12-19",
+  "lead": "周末没有新的 arXiv 公共列表，但四项正式合并的核心代码值得记录：FlashInfer 把 FP4／MXFP8 与 FP4 MoE 带到 SM8x，TensorRT-LLM 接通外部 gRPC 引擎的解耦式服务数据面，vLLM 补齐混合 Mamba 模型的抢占式 KV offload，TRL 修复多模态 RL 评分中的静默错位。",
+  "inclusionBasis": "严格采用 2026-12-20 00:00–23:59（Asia/Shanghai）首次公开或重大更新作为收录依据。arXiv cs.DC、cs.LG、cs.CL、cs.AI 的 recent 页面最新公共列表仍为 2026-12-18；代码项以 GitHub merged_at 转换到北京时间判断，并要求改动进入官方 main、具备明确系统或训练机制与可核验验证。",
+  "deduplication": "以 GitHub repo+merge commit 作为稳定 ID，并与 GitHub main 的日报 metadata 和固定 Notion 页全部折叠日期记录去重。12 月 18–19 日已收录的论文与正式 Release 均未重复；同一 PR 的代码、测试与性能数据只计为一个独立工作。",
+  "audit": "主动核验 arXiv 四个相关分类、15 个核心系统／训练仓库的 Releases 与目标窗口 commits，并检查重点实验室官方入口。LMCache 仅发布 nightly、nightly-rocm、nightly-rbln；vLLM、SGLang、Megatron-LM、Mooncake 等其余提交多为模型适配、修复、配方或局部优化。未提供足够机制、验证或影响范围的单点提交未达 70 分。TensorRT-LLM 项没有 GPU 端到端吞吐数据，TRL 项只证明特定多模态评分路径的正确性，报告未把它们写成性能提升。普通应用、模型榜单与二手报道均被排除。",
+  "highlights": ["flashinfer-sm8x", "trtllm-grpc-disagg", "vllm-mamba-offload"],
+  "topics": [
+    {"id":"flashinfer-sm8x","label":"低精度 Kernel"},
+    {"id":"trtllm-grpc-disagg","label":"解耦式推理"},
+    {"id":"vllm-mamba-offload","label":"KV Offload"},
+    {"id":"trl-gemma3-scoring","label":"RL Infra 正确性"}
+  ],
+  "labSignals": [
+    {"id":"trtllm-grpc-disagg","title":"NVIDIA · TensorRT-LLM 解耦式 gRPC 数据面","note":"外部引擎的 context／generation 分相、rendezvous、KV 事件与恢复语义进入官方 main；正文已在 PART I 计入，不重复计数。"}
+  ],
+  "trends": [
+    {"title":"当日 · 核心代码把推理边界从 kernel 扩展到状态与数据面","note":"FlashInfer 处理旧架构低精度执行，vLLM 处理抢占时 KV 与 recurrent state 的一致恢复，TensorRT-LLM 处理 P／D 分相的 handoff、事件与重试。三项验证层次不同，不合并性能数字。","links":[{"label":"FlashInfer PR","url":"https://github.com/flashinfer-ai/flashinfer/pull/9959"},{"label":"vLLM PR","url":"https://github.com/vllm-project/vllm/pull/75456"},{"label":"TensorRT-LLM PR","url":"https://github.com/NVIDIA/TensorRT-LLM/pull/24231"}]},
+    {"title":"近 7 日 · 训练—推理一致性同时出现在执行契约、目标函数与数据预处理","note":"IsoExec 与 REINFORCE-K 分别约束执行与优化，TRL 的 Gemma 3 修复则显示多模态 processor 的一位 token 偏移也会静默改变 RL 评分。","links":[{"label":"IsoExec","url":"https://arxiv.org/abs/2612.27534"},{"label":"REINFORCE-K","url":"https://arxiv.org/abs/2612.27713"},{"label":"TRL 修复","url":"https://github.com/huggingface/trl/pull/9120"}]},
+    {"title":"近 30 日 · 低精度支持正从最新 GPU 下沉到存量架构","note":"本日 FlashInfer 通过软件格式转换、权重预打包与 BF16 MMA 把 FP4／MXFP8 路径带到 SM8x；这是兼容性与条件性能结果，不代表 SM8x 获得原生 FP4 指令。","links":[{"label":"FlashInfer SM8x 实现与结果","url":"https://github.com/flashinfer-ai/flashinfer/pull/9959"}]}
+  ],
+  "archive": [
+    {"date":"2026-12-11","title":"12.11"},
+    {"date":"2026-12-12","title":"12.12"},
+    {"date":"2026-12-13","title":"12.13"},
+    {"date":"2026-12-14","title":"12.14"},
+    {"date":"2026-12-16","title":"12.16"},
+    {"date":"2026-12-17","title":"12.17"},
+    {"date":"2026-12-18","title":"12.18"},
+    {"date":"2026-12-19","title":"12.19"}
+  ],
+  "items": [
+    {
+      "id":"flashinfer-sm8x",
+      "stableId":"github:flashinfer-ai/flashinfer@ad7194ce464558de8e8b2dfc2098a012575220fb",
+      "part":1,
+      "title":"FlashInfer：让 FP4／MXFP8 与 FP4 MoE 在 SM8x 上可执行",
+      "originalTitle":"Run FP4 and MXFP8 Quantization and FP4 MoE on SM8x",
+      "shortName":"FlashInfer SM8x",
+      "highlight":"软件格式转换、权重预打包和 BF16 MMA 把多条 FP4 路径带到 Ampere／Ada，并给出 MoE 与 vLLM 服务测量。",
+      "tags":["Kernel","FP4／MXFP8","MoE"],
+      "method":"在 SM8x 上用软件 E2M1／E4M3 转换、一次性权重预打包、BF16 mma.sync 与按架构分派，复用 FlashInfer 的量化、dense GEMM 和 fused MoE API。",
+      "result":"作者在 SM80 的 Qwen3-30B-A3B、gpt-oss-20b、Nemotron 3 Nano MoE 形状上报告相对 Humming 0.1.19 的时间比几何均值为 0.780–0.885（越低越快）；Llama-3.1-8B NVFP4 经 vLLM 服务时，RTX 3080／4070 Ti 在部分高并发 TPOT 与 TTFT 条件为 0.779–0.969，但低并发 TPOT 也有 1.013–1.068 的回退。",
+      "why":"它把原先在 SM100 路径可用的低精度 API 下沉到大量存量 GPU，并同时给出 kernel 与服务层的正负结果，而不是只证明能编译。",
+      "limit":"SM8x 没有原生 FP4 MMA，计算会恢复到 BF16／FP16；结果依赖 autotuner、形状、累加精度与 vLLM 配置，不能概括为统一加速。",
+      "links":[{"label":"官方 PR／代码说明","url":"https://github.com/flashinfer-ai/flashinfer/pull/9959"},{"label":"合并提交","url":"https://github.com/flashinfer-ai/flashinfer/commit/ad7194ce464558de8e8b2dfc2098a012575220fb"},{"label":"官方仓库","url":"https://github.com/flashinfer-ai/flashinfer"}],
+      "score":[22,18,15,14,9,10,5],
+      "detail":{
+        "publication":["lesj0610 与 FlashInfer 贡献者（完整记录见 PR）","FlashInfer 开源项目","合并于 2026-12-19 17:37:38 UTC，即北京时间 2026-12-20 01:37:38","GitHub main 核心代码 · PR #9959"],
+        "abstract":["The merged change opens FlashInfer quantization, dense GEMM and fused-MoE paths to SM8x by combining software low-precision conversion with packed weights and 16-bit tensor-core execution, while leaving newer architectures on their existing implementations.","该改动不是给 Ampere 增加不存在的原生 FP4 指令，而是把低精度存储与量化接口映射到软件转换和 16 位计算路径；其价值是兼容性、显存与特定形状性能的组合。"],
+        "technical":["FlashInfer 多条 FP4／MXFP8 API 原先在 SM100 以下直接报错，存量 GPU 无法复用同一接口。","只在 major==8 构建 SM8x runner；量化用软件格式转换，MoE 权重预打包后以 BF16 MMA 执行，dense 路径由 autotuner 在 FP16／FP32 累加候选中选择。","16 位激活／低精度权重 → 软件量化与 packed layout → SM8x dense／MoE runner → FlashInfer 统一 API → vLLM 服务。","同时覆盖量化、dense 与 MoE，并让新 runner 不改变 SM90／SM100 以上既有对象。","MoE 对照 Humming 0.1.19，覆盖 1–4096 token 并含 held-out token 数；服务实验为 Llama-3.1-8B、RTX 3080／4070 Ti、CUDA Graph，报告 TPOT、TTFT 与 GSM8K。"],
+        "editorial":["低精度生态不能只服务最新硬件；同一 API 在旧卡可运行，会降低模型部署与上层框架分叉成本。","软件解码与 BF16 MMA 会损失部分原生低精度吞吐；低并发服务单元格存在回退，且 PR 规模大。","最可信的读法是“扩展可执行范围并在若干形状获益”，而不是“SM8x 获得原生 FP4 性能”。"]
+      },
+      "related":[
+        {"title":"Humming Kernels","url":"https://github.com/ai-dynamo/humming-kernels","note":"本 PR 的多组 MoE 与服务实验以 Humming 0.1.19 为分母；FlashInfer 新增统一 API 与更多算子覆盖。"},
+        {"title":"TensorRT-LLM 量化","url":"https://nvidia.github.io/TensorRT-LLM/reference/precision.html","note":"同样覆盖低精度推理；本改动重点是 FlashInfer API 在 SM8x 的软件转换与 runner。"},
+        {"title":"vLLM Quantization","url":"https://docs.vllm.ai/en/latest/features/quantization/","note":"vLLM 是服务层集成入口之一；PR 把底层可用 kernel 扩展到 Ampere／Ada。"}
+      ]
+    },
+    {
+      "id":"trtllm-grpc-disagg",
+      "stableId":"github:NVIDIA/TensorRT-LLM@526069dff934f1aa5dbcafcc44173964d881d659",
+      "part":1,
+      "title":"TensorRT-LLM：外部 gRPC 引擎接通解耦式服务数据面",
+      "originalTitle":"Wire gRPC Disaggregated Serving Data Plane, Rendezvous, and KV Events",
+      "shortName":"TRT-LLM gRPC Disagg",
+      "highlight":"把 context／generation 分相、rendezvous、handoff 释放、KV 事件与恢复语义贯通到远端引擎。",
+      "tags":["PD Disaggregation","gRPC","KV Events"],
+      "method":"在 GenerationExecutorGrpcProxy、RequestMapper、控制客户端、OpenAI server 与 CLI 之间建立显式的分相请求、能力协商、签名 rendezvous、handoff 生命周期和 KV 事件流。",
+      "result":"官方 PR 合并 4,453 行新增、178 行删除、17 个文件；新增／更新 12 个 CPU 测试套件并报告 0 失败。来源没有 GPU 端到端吞吐、TTFT 或 TPOT 数据，因此本期只确认功能与故障语义覆盖。",
+      "why":"解耦式服务的难点不只是 KV 传输，而是相位、重试、票据、事件游标与失败释放能否跨远端引擎保持一致；该改动把这些边界进入官方 main。",
+      "limit":"GENERATION_FIRST 的路由周期刷新推迟到后续 Wave 2；内部 HTTP HMAC 仍未绑定 request_id 与 schedule_style；没有生产 GPU 性能证据。",
+      "links":[{"label":"官方 PR／代码说明","url":"https://github.com/NVIDIA/TensorRT-LLM/pull/24231"},{"label":"合并提交","url":"https://github.com/NVIDIA/TensorRT-LLM/commit/526069dff934f1aa5dbcafcc44173964d881d659"},{"label":"官方仓库","url":"https://github.com/NVIDIA/TensorRT-LLM"}],
+      "score":[20,17,11,15,10,8,5],
+      "detail":{
+        "publication":["YihuiLu512 与 NVIDIA TensorRT-LLM 贡献者（完整记录见 PR）","NVIDIA TensorRT-LLM","合并于 2026-12-20 13:45:09 UTC，即北京时间 2026-12-20 21:45:09","GitHub main 核心代码 · PR #24231"],
+        "abstract":["The merged Wave-1 change connects remote gRPC engines to TensorRT-LLM's disaggregated serving protocol, including phased request mapping, rendezvous validation, handoff release, retry scopes, KV-event delivery and CLI capability gates.","该改动把远端引擎从“能收请求”提升到“能参与完整 P／D 解耦协议”：请求在哪一相、失败后从哪里重试、何时释放 handoff、KV 事件如何续读，都有对应状态与验证。"],
+        "technical":["外部 gRPC 引擎此前会拒绝 disaggregated_params，也缺少完整相位与 KV 事件语义。","扩展 request mapper 与 proxy，加入 capability cache、rendezvous ticket 校验、phase-aware retry、handoff release drainer、KV event push／pull 与 CLI gate。","HTTP／OpenAI frontend → gRPC proxy → context／generation engine → handoff 与 KV event → router state／恢复。","把数据面、控制面、失败恢复和安全边界放在同一协议实现中，并保持 proto 与 serving JSON schema 不变。","PR 报告 12 个 0-GPU CPU 契约／回归套件 0 失败，覆盖大载荷、断连、慢消费者、重启、key rotation 与事件 gap；未披露 GPU benchmark。"],
+        "editorial":["生产 P／D 解耦需要可观察、可恢复的协议，而非只展示一次成功传输；该 PR 的价值在于失败语义完整度。","仍有路由刷新与 HMAC v2 待后续实现，且 CPU 契约测试不能替代多机 GPU 压测。","在没有吞吐证据时不把 4,453 行代码量当作性能；本期评分主要来自系统边界和测试覆盖。"]
+      },
+      "related":[
+        {"title":"DistServe","url":"https://arxiv.org/abs/2401.09670","note":"DistServe 提出按 prefill／decode 分离资源；本改动聚焦 TensorRT-LLM 远端引擎协议与故障语义。"},
+        {"title":"Splitwise","url":"https://arxiv.org/abs/2311.18677","note":"Splitwise 展示分相服务的部署收益；这里补齐实际 gRPC handoff、rendezvous 与 KV 事件控制面。"},
+        {"title":"NVIDIA Dynamo","url":"https://github.com/ai-dynamo/dynamo","note":"同属分布式推理编排生态；TensorRT-LLM 此 PR 提供运行时级的远端 disagg 数据面。"}
+      ]
+    },
+    {
+      "id":"vllm-mamba-offload",
+      "stableId":"github:vllm-project/vllm@84e0442960179128f871a082c2b11187e61144fe",
+      "part":1,
+      "title":"vLLM：混合 Mamba 模型支持抢占时按需卸载状态",
+      "originalTitle":"Support Preemption Offload for Hybrid Mamba Models",
+      "shortName":"vLLM Mamba Offload",
+      "highlight":"抢占时只写出对恢复必要的 attention KV 与对齐 recurrent state，未抢占请求不产生写入。",
+      "tags":["KV Offload","Mamba","Preemption"],
+      "method":"在最后一个与 Mamba decode 恢复边界对齐的位置，将 attention KV 与 recurrent state 一起 spill；prefill 尚无可恢复状态时跳过，并对 cache 配置施加显式限制。",
+      "result":"Qwen3.5-0.8B、单 H200、BF16、每请求强制一次抢占：8,640／16,704／32,832 checkpoint token 分别写出并恢复 119.9／214.4／403.4 MiB，32/32 greedy 输出一致；同提示 eager trigger 为 138.5／233.0／422.0 MiB。相关测试 675 项通过。",
+      "why":"混合 attention＋state-space 模型不能只处理传统 KV；该实现把抢占恢复需要的两类状态绑定到同一可验证边界，并避免未抢占请求的 eager 写出。",
+      "limit":"只验证 Qwen3.5-0.8B、单 H200 与人工抢占；要求 retention_interval=0、blocks_per_chunk=1，未给生产负载吞吐或尾延迟。",
+      "links":[{"label":"官方 PR／代码说明","url":"https://github.com/vllm-project/vllm/pull/75456"},{"label":"合并提交","url":"https://github.com/vllm-project/vllm/commit/84e0442960179128f871a082c2b11187e61144fe"},{"label":"官方仓库","url":"https://github.com/vllm-project/vllm"}],
+      "score":[20,17,12,13,10,5,5],
+      "detail":{
+        "publication":["guan404ming 与 vLLM 贡献者（完整记录见 PR）","vLLM 开源项目","合并于 2026-12-20 12:43:19 UTC，即北京时间 2026-12-20 20:43:19","GitHub main 核心代码 · PR #75456"],
+        "abstract":["The change enables on-preemption offload for hybrid Mamba models by spilling attention KV together with recurrent state at the decode boundary that vLLM Core already uses for resume, while avoiding writes when no valid state exists.","传统抢占 offload 面向 attention KV；混合 Mamba 模型还要恢复 recurrent state。该实现把两类状态对齐到 Core 的恢复位置，并只在真正抢占时写出。"],
+        "technical":["store_trigger=on_preemption 原先拒绝带 Mamba prefix caching 的混合模型。","复用 Core 的 decode-resume boundary 选择状态，联合写出 attention KV 与 recurrent state；无状态或未抢占时跳过。","请求抢占 → 对齐 decode boundary → KV＋recurrent state spill → GPU cache reset → reload → 继续 decode。","将“何时可以正确恢复”而非“何时有缓存”作为 offload 边界。","Qwen3.5-0.8B、单 H200、BF16、eager execution、同步调度；4 个定向测试与 675 个相关测试通过。"],
+        "editorial":["这是 stateful／hybrid model serving 中容易被传统 KV 抽象遗漏的一类正确性边界。","实验规模小且是强制抢占；实际写带宽、并发与尾延迟收益未披露。","报告只比较写出字节与 greedy 一致性，不把更少 MiB 直接换算成服务加速。"]
+      },
+      "related":[
+        {"title":"vLLM KV Offloading Connector","url":"https://docs.vllm.ai/en/latest/design/v1/kv_offload/","note":"提供通用分层 KV 框架；本 PR 扩展到混合 Mamba 的 recurrent state 恢复。"},
+        {"title":"Mamba","url":"https://arxiv.org/abs/2312.00752","note":"Mamba 使用 recurrent state 而非完整 attention KV；混合模型使两类状态必须联合管理。"},
+        {"title":"LMCache","url":"https://github.com/LMCache/LMCache","note":"同样关注跨层 KV 复用与传输；本项是 vLLM Core 内针对抢占边界的模型特定正确性支持。"}
+      ]
+    },
+    {
+      "id":"trl-gemma3-scoring",
+      "stableId":"github:huggingface/trl@f7f69ad915067dacfea602d3ae0772b3919d85c2",
+      "part":2,
+      "title":"TRL：修复 Gemma 3 多模态 GRPO／RLOO 评分的一位错位",
+      "originalTitle":"Fix Gemma 3 token_type_ids Shifted by One Token in GRPO, RLOO and Distillation Scoring",
+      "shortName":"TRL Gemma 3 Scoring",
+      "highlight":"processor 不再重复添加 BOS，避免 token_type_ids 静默错过首个图像 token 并纳入图像后的 token。",
+      "tags":["RL Infra","GRPO／RLOO","多模态"],
+      "method":"仅当渲染后的文本不以 BOS 开头时才让 processor 添加 special tokens，并增加 Gemma 3、LLaVA、LLaVA-NeXT、Idefics2 的回归覆盖。",
+      "result":"修复前，Gemma 3 图像提示的 token_type_ids 比 prompt_ids 多一个并相对 input_ids 偏移；generation 路径正确但 GRPO、RLOO 与蒸馏的 scoring pass 静默使用错误图像注意力范围。官方 PR 给出逐 token logprob 对照与新增回归测试，未报告训练质量或墙钟收益。",
+      "why":"RL 训练最危险的偏差之一是“生成正确、评分错误且不报错”；这个修复直接影响 reward／advantage 依赖的策略 logprob。",
+      "limit":"影响范围集中在特定多模态 processor 与模板组合；没有重新训练实验，无法量化旧 bug 对最终任务分数的影响。",
+      "links":[{"label":"官方 PR／代码说明","url":"https://github.com/huggingface/trl/pull/9120"},{"label":"合并提交","url":"https://github.com/huggingface/trl/commit/f7f69ad915067dacfea602d3ae0772b3919d85c2"},{"label":"官方仓库","url":"https://github.com/huggingface/trl"}],
+      "score":[14,14,11,11,9,10,5],
+      "detail":{
+        "publication":["shanmukha-here 与 Hugging Face TRL 贡献者（完整记录见 PR）","Hugging Face TRL","合并于 2026-12-20 06:49:08 UTC，即北京时间 2026-12-20 14:49:08","GitHub main 正确性修复 · PR #9120"],
+        "abstract":["The fix prevents a duplicate beginning-of-sequence token when scoring Gemma 3 image prompts, bringing token_type_ids back into alignment with input_ids across GRPO, RLOO and distillation while retaining BOS insertion for templates that need it.","Gemma 3 的聊天模板已经包含 BOS，processor 再添加一次会让图像 token 类型整体错一位。修复用与 apply_chat_template 一致的条件规则处理 special tokens，并保留其他模型需要的 BOS。"],
+        "technical":["多模态 RL 的 generation 与 scoring 使用不同预处理路径，错误只出现在评分且不会抛异常。","检查渲染文本是否已有 BOS，按条件设置 add_special_tokens，并为多种视觉语言模型增加长度和 logprob 对照。","图像＋聊天模板 → processor → prompt_ids／token_type_ids → completion scoring → GRPO／RLOO／蒸馏损失。","修复一位 token 偏移，同时避免简单设置 false 导致 LLaVA／Idefics2 丢失必需 BOS。","Tiny Gemma 3、单图提示、逐 completion token nats 对照；新增 164 行、删除 3 行、覆盖 6 个文件。"],
+        "editorial":["训练—推理一致性不仅是 kernel 问题，tokenizer／processor 的微小差异也会改变 on-policy 评分。","没有端到端训练复验，影响大小随图像 token 数、模板与算法而变。","B 级收录反映其范围较窄，但静默正确性风险与公开回归覆盖使其高于普通 bugfix。"]
+      },
+      "related":[
+        {"title":"TRL GRPO Trainer","url":"https://huggingface.co/docs/trl/grpo_trainer","note":"GRPO 依赖 completion token 的策略 logprob；本修复确保多模态评分输入对齐。"},
+        {"title":"TRL RLOO Trainer","url":"https://huggingface.co/docs/trl/rloo_trainer","note":"RLOO 同样经过受影响的 scoring pass；修复不改变算法，只修正输入语义。"},
+        {"title":"Gemma 3 Model Card","url":"https://huggingface.co/google/gemma-3-4b-it","note":"Gemma 3 的多模态模板与 processor 组合触发重复 BOS；其他模型需要不同 special-token 规则。"}
+      ]
+    }
+  ]
+}

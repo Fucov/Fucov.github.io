@@ -3,6 +3,7 @@
   "date": "2026-12-19",
   "generatedAt": "2026-12-20T02:35:09+08:00",
   "previousDate": "2026-12-18",
+  "nextDate": "2026-12-20",
   "lead": "本窗口没有达到主报告门槛的新增工作：arXiv 相关分类没有 12 月 19 日公共列表，核心系统与 LLM RL 框架也未出现可核验的重大正式发布。这是一份完成主动核验后的有效空报。",
   "inclusionBasis": "严格采用 2026-12-19 00:00–23:59（Asia/Shanghai）首次公开或重大更新作为收录依据。arXiv cs.DC、cs.LG、cs.CL、cs.AI 的 recent 页面在本次核验时最新公共列表仍为 2026-12-18；GitHub Release 使用 published_at 转换到北京时间判断。",
   "deduplication": "以 arXiv ID、GitHub repo+tag 与官方文章 slug 去重，并与 GitHub main 报告 metadata 及固定 Notion 页折叠日期记录核对。12 月 18 日已收录的 IsoExec、REINFORCE-K、SAKI-RL、ToolKV、TwinCore、DIC、Prefix-Cache Thrashing、可组合 CP 与 Megatron Core 0.21.0 均无 12 月 19 日实质更新，因此不重复计入。",
