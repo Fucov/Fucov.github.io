@@ -1,0 +1,254 @@
+{
+  "kind": "daily",
+  "date": "2026-12-21",
+  "generatedAt": "2026-12-22T02:28:00+08:00",
+  "previousDate": "2026-12-20",
+  "lead": "昨日首次公共列表集中出现两条推理系统主线：把 speculative decoding 的草稿与验证塞进同一持久 MegaKernel，以及把 KV 恢复的 CPU、DMA 与 SM 争用当作统一流水线；官方代码侧则补上 CUDA Graph 下变长 Top-K 和异步 GRPO 的数值稳定性。",
+  "highlights": ["spec-mk", "perry-kv-restore", "flashinfer-gvr2-varlen"],
+  "items": [
+    {
+      "id": "spec-mk",
+      "stableId": "arxiv:2612.30452v1",
+      "part": 1,
+      "title": "Spec-MK：在一个持久 MegaKernel 中融合草稿与目标模型",
+      "originalTitle": "Spec-MK: Fusing the Draft and Target Models of Speculative Decoding in One Persistent MegaKernel",
+      "shortName": "Spec-MK",
+      "highlight": "把验证、接受判断、KV 修正与下一轮草稿放进同一持久 kernel，使草稿计算与目标验证重叠。",
+      "tags": ["Speculative Decoding", "MegaKernel", "Kernel Fusion"],
+      "method": "预排可跳过的 fallback chain，并为所有可能停止点准备输入；运行时在 kernel 内决定是否执行后备链，同时切分草稿算子以利用目标模型缩窄 SM 配额后留下的窗口。",
+      "result": "单张 NVIDIA B200、batch=1、短上下文、每链 3 个草稿 token、单层 EAGLE3 草稿模型下，在 5 个 Qwen3-1.7B 工作负载上相对 SGLang 为 1.24–1.33×、相对 vLLM 为 1.32–1.55×；这些数字不能外推到高批量或长上下文。",
+      "why": "它把 speculative decoding 的串行边界推进到 GPU 调度内部，给出了持久 MegaKernel 在 token 级依赖上的具体实现，而不只是减少 launch 次数。",
+      "limit": "只报告单卡 B200、batch 1 与短上下文；候选链预计算在较低命中率的 4 个公开负载上反而应关闭，代码尚未公开。",
+      "links": [
+        {"label": "论文", "url": "https://arxiv.org/abs/2612.30452"},
+        {"label": "PDF", "url": "https://arxiv.org/pdf/2612.30452"}
+      ],
+      "score": [24, 19, 14, 15, 8, 4, 5],
+      "detail": {
+        "publication": ["Wenxin Dong、Hui Xu、Mingqing Hu、Xuewu Jiao、Lin Liu", "作者机构在 arXiv 摘要页未披露", "v1 提交：2026-12-18 10:22:49 UTC；首次公共列表：2026-12-21", "arXiv:2612.30452v1 · cs.DC"],
+        "abstract": [
+          "Spec-MK combines target verification, acceptance, KV-cache repair and subsequent drafting in one persistent GPU launch. A prearranged fallback chain and window scheduling allow draft work to overlap target verification while keeping unnecessary waits off the target critical path.",
+          "论文将独立草稿模型 speculative decoding 中原本串行的草稿、验证和状态修正重新组织为一个持久 GPU 程序，并通过预布局和动态跳过控制不同接受位置。"
+        ],
+        "technical": [
+          "独立草稿模型通常先生成、再由目标模型验证，二者在关键路径上串行，并伴随接受判断、KV 回滚和多次 kernel launch。",
+          "将目标验证与草稿算子切片；提前构造候选链和可能停止位置的输入；利用目标阶段空出的 SM 窗口并发执行草稿。",
+          "请求状态 → 持久 kernel → 目标验证／接受判断与草稿切片重叠 → KV 修正或 fallback → 下一轮 token 链。",
+          "创新点不是简单 fusion，而是在同一次 launch 内保留数据依赖、条件 fallback 与 KV 一致性，同时把草稿等待移出目标关键路径。",
+          "B200 单卡；Qwen3-1.7B 原始及业务微调版本；5 个工作负载；对照 SGLang、vLLM 和串行 MegaKernel；核心条件为 batch 1、短上下文、3-token chain。"
+        ],
+        "editorial": [
+          "如果可扩展到更多模型和批量，它提供了 speculative decoding 从框架级编排走向 GPU 常驻程序的清晰方向。",
+          "当前证据窄，未覆盖连续批处理、多租户、长上下文和多 GPU；接受率变化会改变候选链预计算的收益。",
+          "应把结果理解为特定低批量场景下的机制验证，而非对 SGLang／vLLM 所有部署的一般优势。"
+        ]
+      },
+      "related": [
+        {"title": "EAGLE-3", "url": "https://arxiv.org/abs/2503.01840", "note": "同样使用特征级草稿模型；Spec-MK 的新增量是把 EAGLE3 草稿与目标验证融合进持久 kernel。"},
+        {"title": "SGLang Speculative Decoding", "url": "https://docs.sglang.ai/advanced_features/speculative_decoding.html", "note": "SGLang 提供生产级 speculative decoding；论文把它作为系统对照，重点优化 GPU 内串行边界。"},
+        {"title": "vLLM Speculative Decoding", "url": "https://docs.vllm.ai/en/latest/features/spec_decode/", "note": "vLLM 是另一对照实现；Spec-MK 的核心差异是单个持久 MegaKernel 内的跨模型重叠。"}
+      ]
+    },
+    {
+      "id": "perry-kv-restore",
+      "stableId": "arxiv:2612.29939v1",
+      "part": 1,
+      "title": "Perry：协调 CPU、DMA 与 SM 的 KV Cache 恢复引擎",
+      "originalTitle": "Reducing KV Cache Restoration Stalls in LLM Serving",
+      "shortName": "Perry",
+      "highlight": "把恢复停顿拆成 CPU 提交、DMA 队头阻塞和 SM 争用，并用大块 DMA 加 GPU 本地 scatter 统一处理。",
+      "tags": ["KV Cache", "Offload", "PCIe"],
+      "method": "隔离模型输入的延迟敏感传输与大批量 KV 传输，把大量细粒度 copy 聚合成较大的 DMA，再由轻量 GPU-local scatter 分发。",
+      "result": "作者报告相对所测先进方案将平均 TTFT 降低 15%–96%、平均端到端延迟降低 5%–92%，并达到可用 PCIe 带宽的 95%；具体收益取决于恢复模式和基线。",
+      "why": "KV offload 的瓶颈不仅是带宽，恢复路径横跨 CPU、DMA 和 SM；Perry 给出跨资源协调的系统化诊断与设计。",
+      "limit": "摘要未给出完整硬件、模型和负载矩阵，代码未公开；区间跨度很大，不能用最大 96% 代表所有配置。",
+      "links": [
+        {"label": "论文", "url": "https://arxiv.org/abs/2612.29939"},
+        {"label": "PDF", "url": "https://arxiv.org/pdf/2612.29939"}
+      ],
+      "score": [23, 19, 14, 15, 8, 4, 5],
+      "detail": {
+        "publication": ["Hyunmok Choi、Younghun Go、Jaerim Park、Minchul Kang、Chuck Yoo、Gyeongsik Yang", "作者机构在 arXiv 摘要页未披露", "v1 提交：2026-12-18 03:06:19 UTC；首次公共列表：2026-12-21", "arXiv:2612.29939v1 · cs.DC"],
+        "abstract": [
+          "The paper attributes restoration stalls to CPU copy-submission overhead, DMA head-of-line blocking and SM contention. Perry coordinates those resources by separating latency-critical transfers and turning many fine copies into bulk DMA plus GPU-local scatter.",
+          "论文指出“恢复与推理重叠”仍可能造成严重 TTFT 停顿，根因分布在三个资源域；Perry 通过传输隔离、聚合与本地分散降低恢复干扰。"
+        ],
+        "technical": [
+          "已有系统虽把 CPU 内存中的 KV 恢复与推理重叠，但细粒度 copy 提交、共享 DMA 队列和 SM 争用仍会把 TTFT 放大。",
+          "优先保护模型输入传输；合并 KV copy；在 GPU 上执行低开销 scatter，并联合调度 CPU、DMA 和 SM。",
+          "CPU KV 内存 → 聚合 copy 提交 → 大块 PCIe DMA → GPU-local scatter → KV 可用；延迟敏感模型输入走隔离通道。",
+          "把“带宽不足”重新表述为端到端跨资源编排问题，特别处理 DMA head-of-line blocking。",
+          "摘要给出 TTFT、E2E latency 与 PCIe 利用率；硬件、模型规模、请求分布和各基线细节需查论文正文，未在摘要页完整披露。"
+        ],
+        "editorial": [
+          "它提醒服务系统：高 PCIe 利用率并不自动等于低 TTFT，恢复工作必须与输入和计算资源共同调度。",
+          "缺少公开代码与摘要级实验细节；最大改善可能来自最差基线条件。",
+          "本期把 Perry 评为高价值系统设计，但对 15%–96% 区间只按条件化结果呈现。"
+        ]
+      },
+      "related": [
+        {"title": "LMCache", "url": "https://github.com/LMCache/LMCache", "note": "同样扩展 KV 层次存储与跨请求复用；Perry 聚焦 CPU→GPU 恢复过程的停顿与资源协调。"},
+        {"title": "Mooncake", "url": "https://github.com/kvcache-ai/Mooncake", "note": "Mooncake 提供分布式 KV 传输与存储；Perry 更细化单机恢复路径中的 DMA 与 SM 争用。"},
+        {"title": "vLLM CPU Offload", "url": "https://docs.vllm.ai/en/latest/configuration/engine_args/", "note": "vLLM 暴露 offload 配置；Perry 的新增量是恢复引擎内部的传输隔离、聚合和 scatter。"}
+      ]
+    },
+    {
+      "id": "flashinfer-gvr2-varlen",
+      "stableId": "github:flashinfer-ai/flashinfer@b32b6ecb2fe199e63eae676910ac60a6ee7651e3",
+      "part": 1,
+      "title": "FlashInfer：让 CUDA Graph 中的变长 Top-K 按真实行长执行",
+      "originalTitle": "Faster gvr_2 decode under CUDA graphs captured at the maximum context, and two exactness fixes",
+      "shortName": "FlashInfer GVR-2",
+      "highlight": "在固定最大宽度的 CUDA Graph 内由 GPU 按每行真实长度选择路径，避免短行套用百万列计划，并修复两类精确性问题。",
+      "tags": ["Top-K", "CUDA Graph", "Kernel"],
+      "method": "在 kernel 内读取 live length，短行切换到单 CTA register path；改善 threshold 初猜、移除有害预取，并允许 decode graph 提供固定长度上界。",
+      "result": "B200、7 个模型配置、430 个 decode cells 的服务容量测试中，新版用时为上游 gvr_2 的 0.81× 几何均值；相对 SGLang topk_v2 的时间比由 1.103 降至 0.893。代码冷且行长≥32K 时部分单元格会慢 20%–34%。",
+      "why": "它处理了 CUDA Graph 固定形状与实际 ragged decode 之间的常见错配，并同时补上 ±inf／少量有限值条件下的正确性。",
+      "limit": "主要测量来自 B200；较大的 kernel 代码会造成冷指令缓存惩罚，430-cell 几何均值不能替代具体模型和长度测试。",
+      "links": [
+        {"label": "官方 PR／代码说明", "url": "https://github.com/flashinfer-ai/flashinfer/pull/7104"},
+        {"label": "合并提交", "url": "https://github.com/flashinfer-ai/flashinfer/commit/b32b6ecb2fe199e63eae676910ac60a6ee7651e3"},
+        {"label": "官方仓库", "url": "https://github.com/flashinfer-ai/flashinfer"}
+      ],
+      "score": [22, 18, 15, 14, 9, 10, 5],
+      "detail": {
+        "publication": ["akhilg-nv 与 FlashInfer 贡献者（完整记录见 PR）", "FlashInfer 开源项目", "合并于 2026-12-21 14:15:36 UTC，即北京时间 2026-12-21 22:15:36", "GitHub main 核心代码 · PR #7104"],
+        "abstract": [
+          "The merged change makes gvr_2 choose work from each row's live length inside a capacity-wide CUDA Graph, improves threshold estimation and fixes two exactness failures. It targets serving graphs captured for million-column buffers whose actual rows are usually far shorter.",
+          "该改动让固定最大形状的 decode graph 不再强迫短行使用面向最大上下文的 streaming 计划，同时保留精确 Top-K 语义，并把极端分数处理纳入测试。"
+        ],
+        "technical": [
+          "SGLang 与 TensorRT-LLM 的 graph 常按最大上下文捕获；gvr_2 过去由 buffer 宽度选 kernel，真实 8K 行也可能使用面向约 1M 列的多 CTA 计划。",
+          "GPU 端按 live length 分支；短行用 register family；改善阈值采样；decode 接受每图固定 max_window_len；修复 inf 和输出未写问题。",
+          "capacity-wide logits → device-side row length → register 或 streaming GVR-2 → exact refine → Top-K 输出；host 无需逐批重捕获。",
+          "把路径选择放在图内并保持精确性，使固定图与 ragged row 共存；同时显式揭示 code-size／冷缓存代价。",
+          "B200；430 个 warm-code decode cells、7 个模型配置；另测 280 个 cold-code cells；对照 upstream gvr_2 与 SGLang topk_v2。"
+        ],
+        "editorial": [
+          "这类固定容量图与实时长度错配会在生产服务中反复出现，按行自适应比为每个长度重捕获图更实用。",
+          "register body 增大 SASS；冷代码与长行可回退，其他 GPU 架构尚未给出同等矩阵。",
+          "PR 同时披露负结果和门控条件，证据质量高；采用时仍应按模型、k、长度和缓存热度复测。"
+        ]
+      },
+      "related": [
+        {"title": "SGLang topk_v2", "url": "https://github.com/sgl-project/sglang", "note": "PR 直接以 SGLang 当前 Top-K 为服务基线；GVR-2 重点是固定图内的精确变长路径。"},
+        {"title": "CUDA Graphs", "url": "https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html#cuda-graphs", "note": "CUDA Graph 降低 launch 开销但固定执行结构；本改动处理固定最大形状与实际行长的张力。"},
+        {"title": "FlashInfer", "url": "https://github.com/flashinfer-ai/flashinfer", "note": "该 PR 延伸 FlashInfer 的变长 Top-K 内核，并由 SGLang／TensorRT-LLM 服务路径触发。"}
+      ]
+    },
+    {
+      "id": "cgs-rlvr",
+      "stableId": "arxiv:2612.30147v1",
+      "part": 2,
+      "title": "CGS：用渐退教师脚手架恢复困难题上的 RLVR 学习信号",
+      "originalTitle": "Credit-Guided Scaffolding for Reinforcement Learning of LLM Reasoning",
+      "shortName": "Credit-Guided Scaffolding",
+      "highlight": "训练早期向学生暴露教师正确推理的一部分，再逐步撤掉，最终仍以纯可验证奖励完成训练。",
+      "tags": ["RL 算法", "RLVR", "Credit Assignment"],
+      "method": "在基础策略几乎采不到正确轨迹的题上注入部分教师推理以产生正向信号，并按 schedule 逐渐减少 scaffolding，避免最终策略依赖教师前缀。",
+      "result": "在构造的 MATH strict-difficulty 子集上，test-hard accuracy 为 15.37%，相对 outcome-only GRPO 的 3.17% 提升 12.2 个百分点，相对 SFT→outcome GRPO 的 14.21% 提升 1.16 个百分点。",
+      "why": "它针对 RLVR 在低成功率区域的探索与 credit starvation，而不是仅替换 advantage estimator；最终阶段仍回到原验证目标。",
+      "limit": "目前只有一个构造的 MATH 困难子集，论文摘要未披露采样成本、墙钟开销、模型规模与更广泛任务验证，代码未公开。",
+      "links": [
+        {"label": "论文", "url": "https://arxiv.org/abs/2612.30147"},
+        {"label": "PDF", "url": "https://arxiv.org/pdf/2612.30147"}
+      ],
+      "score": [21, 17, 13, 13, 7, 3, 5],
+      "detail": {
+        "publication": ["Guangming Lu、Huimin Han、Cong Feng、Mengyin Lu、Yu Sun", "作者机构在 arXiv 摘要页未披露", "v1 提交：2026-12-18 06:38:15 UTC；首次公共列表：2026-12-21", "arXiv:2612.30147v1 · cs.LG／cs.CL"],
+        "abstract": [
+          "CGS supplies part of a stronger teacher's correct reasoning when the student rarely discovers successful rollouts, then fades that support until the final stage is ordinary RL with the verifiable reward. The aim is to restore learning signal without changing the terminal objective.",
+          "CGS 将教师推理视作训练期临时脚手架：困难题先获得可学习轨迹，随后逐步撤除，最终策略仍由可验证奖励塑形。"
+        ],
+        "technical": [
+          "初始策略在最难问题上几乎没有成功 rollout，outcome-only RLVR 缺少正样本可放大，学习停滞。",
+          "按 credit／难度需要暴露教师正确推理片段，并逐阶段缩短或撤除；最终阶段不再使用教师脚手架。",
+          "困难题 → 教师局部推理前缀 → 学生继续 rollout → 可验证奖励与 RL 更新 → fading schedule → 无脚手架策略。",
+          "将探索辅助与最终优化目标解耦：教师仅改善轨迹发现，不长期替代 verifier 或策略生成。",
+          "构造的 MATH strict-difficulty subset；对照 outcome-only GRPO 和 SFT 后接 GRPO；摘要未披露模型、GPU、样本量与墙钟成本。"
+        ],
+        "editorial": [
+          "困难样本没有成功轨迹时，单纯增加 rollout 数常常成本高；渐退 scaffolding 提供了更直接的学习信号。",
+          "基准窄且缺少成本报告；教师片段质量和泄漏风险、schedule 敏感性需要更广泛消融。",
+          "相对纯 GRPO 的大幅提升值得看，但相对 SFT→GRPO 只高约 1.2 个百分点，尚不足以证明普适优势。"
+        ]
+      },
+      "related": [
+        {"title": "DeepSeekMath／GRPO", "url": "https://arxiv.org/abs/2402.03300", "note": "GRPO 是 outcome-only 对照之一；CGS 的新增量是为低成功率题临时提供教师推理支架。"},
+        {"title": "ReST-MCTS*", "url": "https://arxiv.org/abs/2406.03816", "note": "同样借助搜索或外部指导构造更强推理轨迹；CGS 强调在线 RL 过程中的渐退支架。"},
+        {"title": "STaR", "url": "https://arxiv.org/abs/2203.14465", "note": "STaR 通过自生成 rationale 迭代训练；CGS 直接处理可验证奖励下困难题的正轨迹稀缺。"}
+      ]
+    },
+    {
+      "id": "trl-async-grpo-nan",
+      "stableId": "github:huggingface/trl@0c20001ed88dc3d83b67143c3b5acd8766b1c2fb",
+      "part": 2,
+      "title": "TRL：修复异步 GRPO 中被掩码重要性比率的 NaN 梯度",
+      "originalTitle": "Fix masked importance ratio NaNs in async GRPO",
+      "shortName": "TRL Async GRPO NaN Fix",
+      "highlight": "极端 sampler／policy log-prob 差异即使被 mask，先做 exp 仍会形成 0×∞ 的 NaN；新实现先在 log 空间屏蔽。",
+      "tags": ["RL Infra", "Async GRPO", "Numerical Stability"],
+      "method": "用 detached、clamped ratio 识别 outlier 并做指标统计；在 exponentiate 之前把被 mask 的 log-ratio 置零，使普通 token 的损失与梯度保持不变。",
+      "result": "官方 PR 的 CPU 复现中，main 在无 score centering 时产生 NaN 梯度、最大比率为 ∞；修复后 loss、梯度和 ratio 均有限。测试为 115 passed、278 skipped，overflow 集成测试需 CUDA CI。",
+      "why": "异步 rollout 的权重滞后和 kernel 差异会放大重要性比率；这是训练正确性问题，不是表面 telemetry 修补。",
+      "limit": "没有质量、吞吐或墙钟收益；变更触及核心 loss 数学，GPU 极端路径主要依赖 CI，仍需真实大模型长跑验证。",
+      "links": [
+        {"label": "官方 PR／代码说明", "url": "https://github.com/huggingface/trl/pull/9139"},
+        {"label": "合并提交", "url": "https://github.com/huggingface/trl/commit/0c20001ed88dc3d83b67143c3b5acd8766b1c2fb"},
+        {"label": "官方仓库", "url": "https://github.com/huggingface/trl"}
+      ],
+      "score": [18, 16, 15, 13, 9, 10, 5],
+      "detail": {
+        "publication": ["Lewis Tunstall 与 Hugging Face TRL 贡献者（完整记录见 PR）", "Hugging Face · TRL", "合并于 2026-12-21 09:33:27 UTC，即北京时间 2026-12-21 17:33:27", "GitHub main 核心代码 · PR #9139"],
+        "abstract": [
+          "The merged fix prevents masked importance-sampling outliers from overflowing before masking in async GRPO. A detached clamped ratio is used for decisions and metrics, while masked log-ratios are zeroed before exponentiation in the differentiable loss path.",
+          "异步 GRPO 中极端概率差会让 FP32 exp 溢出；即便该 token 随后被掩码，autograd 仍可能看到 0×∞。修复把屏蔽提前到 log 空间并分离训练系数与诊断指标。"
+        ],
+        "technical": [
+          "当 log-ratio 超过约 88.7，FP32 exp 溢出；后续 mask 无法阻止 NaN loss／gradient，score centering 打开时指标也可能为 ∞。",
+          "先对 detached log-ratio clamp 后指数化以判定 outlier；再对训练图中的 masked log-ratio 置零后 exp；指标统一使用有限 ratio。",
+          "policy 与 sampler log-prob → log-ratio → detached finite metric ratio／mask → masked log-ratio exp → GRPO loss 与有限统计。",
+          "把数值稳定性修复放在指数运算之前，并通过正负 advantage、score centering 开关与非零正常梯度测试防回归。",
+          "CPU 测试 115 passed、278 skipped；构造 old_log_prob=-1000 的 outlier；CUDA overflow 测试由 GPU CI 覆盖。未报告训练质量或性能。"
+        ],
+        "editorial": [
+          "异步 RL 的 off-policy correction 是高风险数值路径；被 mask 的异常仍能污染梯度，属于必须修复的基础设施正确性。",
+          "单元测试不能替代大规模训练；clamp 与指标聚合仍需观察极端分布下的可诊断性。",
+          "本项按“正确性修复”收录，绝不把有限 loss 解读成质量或吞吐提升。"
+        ]
+      },
+      "related": [
+        {"title": "TRL AsyncGRPOTrainer", "url": "https://huggingface.co/docs/trl/main/en/async_grpo_trainer", "note": "该修复直接进入异步 GRPO 训练器，影响 vLLM rollout 与 trainer 间的 importance sampling。"},
+        {"title": "IMPALA", "url": "https://arxiv.org/abs/1802.01561", "note": "IMPALA 经典地处理 actor–learner lag 与 off-policy correction；TRL 问题是 token 级比率的数值稳定性。"},
+        {"title": "vLLM", "url": "https://github.com/vllm-project/vllm", "note": "TRL 异步 rollout 可使用 vLLM；sampler 与 trainer 概率差异正是该修复面对的输入。"}
+      ]
+    }
+  ],
+  "labSignals": [],
+  "trends": [
+    {"window": "当日", "title": "固定 GPU 执行形状正在向运行时自适应让步", "note": "Spec-MK 在单个持久 kernel 内处理条件链，FlashInfer 在固定 CUDA Graph 内按 live row length 选路径；共同目标是保留低 launch 开销而不为最坏形状付出全部代价。", "links": [{"label": "Spec-MK", "url": "https://arxiv.org/abs/2612.30452"}, {"label": "FlashInfer PR", "url": "https://github.com/flashinfer-ai/flashinfer/pull/7104"}]},
+    {"window": "近 7 日", "title": "KV 层次内存的瓶颈从容量转向恢复协调", "note": "本日 Perry 与 12 月 20 日 vLLM Mamba 抢占 offload 都显示：缓存搬运必须同时考虑优先级、DMA 队列和计算资源，而非只看带宽。", "links": [{"label": "Perry", "url": "https://arxiv.org/abs/2612.29939"}, {"label": "12.20 日报", "url": "https://fucov.github.io/frontier/2026-12-20.html#vllm-mamba-offload"}]},
+    {"window": "近 30 日", "title": "异步 LLM RL 开始补齐概率错配的工程边界", "note": "本日 TRL 修复处理 importance ratio 溢出；近期研究持续区分权重滞后、kernel mismatch 与修正成本，趋势证据是正确性而非训练质量提升。", "links": [{"label": "TRL PR", "url": "https://github.com/huggingface/trl/pull/9139"}]}
+  ],
+  "topics": [
+    {"id": "spec-mk", "label": "Speculative MegaKernel"},
+    {"id": "perry-kv-restore", "label": "KV 恢复与 Offload"},
+    {"id": "flashinfer-gvr2-varlen", "label": "CUDA Graph Kernel"},
+    {"id": "cgs-rlvr", "label": "RLVR 探索"},
+    {"id": "trl-async-grpo-nan", "label": "RL Infra 正确性"}
+  ],
+  "archive": [
+    {"date": "2026-12-11", "title": "12.11"},
+    {"date": "2026-12-12", "title": "12.12"},
+    {"date": "2026-12-13", "title": "12.13"},
+    {"date": "2026-12-14", "title": "12.14"},
+    {"date": "2026-12-16", "title": "12.16"},
+    {"date": "2026-12-17", "title": "12.17"},
+    {"date": "2026-12-18", "title": "12.18"},
+    {"date": "2026-12-19", "title": "12.19"},
+    {"date": "2026-12-20", "title": "12.20"}
+  ],
+  "audit": "主动核验 arXiv 2026-12-21 的 cs.DC、cs.LG、cs.CL、cs.AI 公共列表，以及 vLLM、SGLang、TensorRT-LLM、FlashInfer、LMCache、Mooncake、DeepSpeed、Megatron-LM、TorchTitan、OpenRLHF、verl、TRL 等官方仓库在北京时间窗口内的正式发布与 main 提交。筛除同主题重复项、普通模型适配、测试重构、局部文档、证据不足的提交，以及普通 Agent 应用和纯榜单。Padding-aware deterministic speculative decoding、端侧 MoE 位宽／专家联合优化等候选虽相关，但与本期更强主线重复或复现证据不足，保留在筛除审计而不凑数。重点实验室官方入口未发现满足同一窗口且有充分系统／训练技术证据的新增，因此 PART III 不设实验室信号。",
+  "inclusionBasis": "严格采用 2026-12-21 00:00–23:59（Asia/Shanghai）首次公开或重大更新作为依据。arXiv 项均在 2026-12-18 提交，但首次进入 arXiv 的 2026-12-21 公共列表，报告据此收录并明确区分提交日与公共列表日；代码项以合并提交进入官方 main 的时间转换为北京时间判断。",
+  "deduplication": "以 arXiv ID+version、GitHub repo+merge commit 为稳定 ID，与 GitHub main 的日报 metadata 及固定 Notion 页全部折叠日期记录去重。同一论文跨分类只计一次，同一 PR 的代码、测试与性能说明只计一个独立工作；12 月 20 日已收录项未重复。"
+}

@@ -3,6 +3,7 @@
   "date": "2026-12-20",
   "generatedAt": "2026-12-21T02:03:33+08:00",
   "previousDate": "2026-12-19",
+  "nextDate": "2026-12-21",
   "lead": "周末没有新的 arXiv 公共列表，但四项正式合并的核心代码值得记录：FlashInfer 把 FP4／MXFP8 与 FP4 MoE 带到 SM8x，TensorRT-LLM 接通外部 gRPC 引擎的解耦式服务数据面，vLLM 补齐混合 Mamba 模型的抢占式 KV offload，TRL 修复多模态 RL 评分中的静默错位。",
   "inclusionBasis": "严格采用 2026-12-20 00:00–23:59（Asia/Shanghai）首次公开或重大更新作为收录依据。arXiv cs.DC、cs.LG、cs.CL、cs.AI 的 recent 页面最新公共列表仍为 2026-12-18；代码项以 GitHub merged_at 转换到北京时间判断，并要求改动进入官方 main、具备明确系统或训练机制与可核验验证。",
   "deduplication": "以 GitHub repo+merge commit 作为稳定 ID，并与 GitHub main 的日报 metadata 和固定 Notion 页全部折叠日期记录去重。12 月 18–19 日已收录的论文与正式 Release 均未重复；同一 PR 的代码、测试与性能数据只计为一个独立工作。",
