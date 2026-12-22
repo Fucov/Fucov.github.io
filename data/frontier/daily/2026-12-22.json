@@ -1,0 +1,266 @@
+{
+  "kind": "daily",
+  "date": "2026-12-22",
+  "generatedAt": "2026-12-23T03:05:00+08:00",
+  "previousDate": "2026-12-21",
+  "lead": "昨日首次公共列表的主线很集中：推理系统开始把 agentic workload 的 KV 恢复、迁移与长上下文检索做成可调度的数据路径；训练侧则补上面向多轮工具调用的 token 级 RL 基础设施。",
+  "highlights": ["lmsysdojo", "oras", "portix"],
+  "items": [
+    {
+      "id": "lmsysdojo",
+      "stableId": "arxiv:2612.31405v1",
+      "part": 1,
+      "title": "LMSysDojo：用真实合并 PR 构造可复现的 LLM 系统优化训练场",
+      "originalTitle": "LMSysDojo: Training Language Models to Optimize LLM Systems",
+      "shortName": "LMSysDojo",
+      "highlight": "把 vLLM／SGLang 已合并性能 PR 还原为密封环境，让模型直接优化真实服务系统并以端到端吞吐验证。",
+      "tags": ["Systems Optimization", "Agentic Systems", "RL Infra"],
+      "method": "从 39,411 个 PR 中恢复 900 个可执行环境并精选 100 题；代理在隔离仓库、测试与 1–8 张 H100 上反复分析、修改、编译和压测，训练只优化分析器。",
+      "result": "100 题专家补丁的端到端收益几何均值为 1.77×；单个 Opus 5 代理恢复 57%–60% 的专家收益，结构化并行搜索 K=10 达 73%–83%，但 K=50 的更高结果伴随显著额外采样成本。",
+      "why": "它第一次把服务系统优化从合成内核题推进到真实框架、真实回归测试与 GPU 端到端指标，且公开了搜索预算与训练吞吐的边界。",
+      "limit": "benchmark、模型与代码在报告生成时仍标注 soon；高 K 搜索成本高，100 题也不能覆盖生产服务的全部配置和长期维护成本。",
+      "links": [
+        {"label": "论文", "url": "https://arxiv.org/abs/2612.31405"},
+        {"label": "PDF", "url": "https://arxiv.org/pdf/2612.31405"},
+        {"label": "官方项目页", "url": "https://lmsysdojo.github.io/"}
+      ],
+      "officialImage": {
+        "url": "https://lmsysdojo.github.io/assets/img/fig/teaser-2400.webp",
+        "source": "https://lmsysdojo.github.io/",
+        "credit": "LMSysDojo 官方项目页",
+        "alt": "LMSysDojo 从真实系统优化任务构建环境并进行代理搜索与训练的官方流程图"
+      },
+      "score": [24, 20, 15, 15, 10, 5, 5],
+      "detail": {
+        "publication": ["LMSysDojo 团队（完整作者名单见论文）", "Google、Dartmouth College、Rice University 等", "v1 提交：2026-10-31 22:08:38 UTC；首次公共列表：2026-12-22", "arXiv:2612.31405v1 · cs.DC"],
+        "abstract": [
+          "LMSysDojo turns merged performance pull requests from production LLM systems into sealed, reproducible optimization environments. It evaluates coding agents by end-to-end system gains, studies parallel and iterative search, and trains an analyzer with asynchronous reinforcement learning.",
+          "项目把真实服务框架中的性能 PR 还原成可执行任务，用正确性测试与 GPU 端到端性能共同评分，并进一步研究代理搜索预算和分析模型训练。"
+        ],
+        "technical": [
+          "现有代码代理基准多测功能正确性或小内核，难以验证代理能否在复杂 LLM 服务栈中取得真实、无回归的端到端性能收益。",
+          "重放历史 PR 环境，固定依赖、测试、硬件与基线；代理提交补丁后依次做正确性、稳定性和端到端性能评测，并可并行采样多个候选。",
+          "合并 PR → 密封仓库与工作负载 → 代理分析／编码 → 编译与回归测试 → H100 端到端压测 → 奖励与异步分析器训练。",
+          "新增量是把真实 merged PR 的隐含优化知识转成可训练环境，并区分分析器能力、搜索宽度与执行器能力。",
+          "39,411 个 PR 筛到 900 个环境和 100 个高质量题；每题使用 1–8 张 H100。异步弹性训练把 rollout group 吞吐提高 4.7×；67% group 提供非零学习信号。"
+        ],
+        "editorial": [
+          "对“用模型优化模型系统”而言，真实服务框架、端到端负载与回归测试比合成 CUDA 题更接近可部署价值。",
+          "尚未开放代码与 benchmark；结果依赖昂贵 H100 环境和搜索预算，单题的历史专家补丁也未必是全局最优。",
+          "最值得关注的是任务构造和评测闭环，而不是把 K=50 的峰值视作廉价、稳定的自动优化能力。"
+        ]
+      },
+      "related": [
+        {"title": "KernelBench", "url": "https://arxiv.org/abs/2502.10517", "note": "共同评估代码优化；KernelBench 侧重单算子 CUDA，LMSysDojo 扩展到完整服务框架与端到端指标。"},
+        {"title": "SWE-bench", "url": "https://www.swebench.com/", "note": "共同重放真实软件任务；SWE-bench 以功能修复为主，本工作要求正确性与系统性能同时成立。"},
+        {"title": "vLLM", "url": "https://github.com/vllm-project/vllm", "note": "vLLM 是任务来源之一；LMSysDojo 把其已合并性能 PR 转成可复现优化环境。"}
+      ]
+    },
+    {
+      "id": "oras",
+      "stableId": "arxiv:2612.31797v1",
+      "part": 1,
+      "title": "ORAS：在 KV Cache 恢复等待期提前执行并逐层验证",
+      "originalTitle": "ORAS: Overlapping KV Cache Restoration and Computation for Stateful LLM Serving",
+      "shortName": "ORAS",
+      "highlight": "命中时绕过队头阻塞；未完全命中时用局部 KV 提前计算，再以 CPU 中完整 KV 逐层验证。",
+      "tags": ["KV Cache", "Stateful Serving", "Runahead"],
+      "method": "对仍驻留 GPU 的完整前缀做 full-hit admission；否则在恢复剩余 KV 时 speculative runahead，并用分段保留与逐层校验限制错误传播。",
+      "result": "GH200 上，Seed-OSS-36B／SWE-bench Lite 与 K2-Horizon-7B／BrowseComp-Plus 两组 agentic workload 中，相对 vLLM+LMCache 的平均任务完成时间最高改善 2.73× 与 1.23×；相对 Continuum 最高 2.52× 与 1.29×。",
+      "why": "它不再把 KV 恢复视为必须完成后才能解锁计算的硬栅栏，直接针对多轮 agent session 的恢复空洞。",
+      "limit": "代码未公开；收益取决于 CPU–GPU 带宽、KV 命中与验证代价，两个工作负载的最大值不能互相外推。",
+      "links": [
+        {"label": "论文", "url": "https://arxiv.org/abs/2612.31797"},
+        {"label": "PDF", "url": "https://arxiv.org/pdf/2612.31797"}
+      ],
+      "score": [24, 19, 15, 15, 8, 5, 5],
+      "detail": {
+        "publication": ["Eunyeong Cho、Jinha Chung、Jehyeon Bang、Minsoo Rhu", "KAIST", "v1 提交：2026-12-19 00:43:38 UTC；首次公共列表：2026-12-22", "arXiv:2612.31797v1 · cs.DC"],
+        "abstract": [
+          "ORAS overlaps restoration of offloaded KV state with useful model computation. It admits full GPU-resident hits out of order and speculatively runs requests with partial KV, then verifies results layer by layer against the complete CPU-resident state.",
+          "ORAS 面向多轮有状态服务，把 KV 恢复等待拆成可绕过的完整命中和可提前执行的部分命中，并通过逐层校验保证结果。"
+        ],
+        "technical": [
+          "Agent 会在工具调用后恢复长前缀；传统 FIFO 恢复让后续命中请求被阻塞，也让 GPU 在大量 KV 搬运期间闲置。",
+          "先准入仍完整驻留的请求；对部分恢复请求使用局部状态前跑，后台继续搬运，并用 CPU 完整 KV 分层验证与修正。",
+          "会话队列 → 完整命中旁路／部分 KV 前跑 → 后台恢复 → 分层验证 → 接受或修正 → 继续解码。",
+          "把恢复与计算的重叠从简单 prefetch 推进到带验证的 speculative execution，并引入 segment retention 维持高价值 KV。",
+          "NVIDIA GH200；vLLM 与 LMCache 实现；Seed-OSS-36B on SWE-bench Lite、K2-Horizon-7B on BrowseComp-Plus；对照 vLLM+LMCache 与 Continuum。"
+        ],
+        "editorial": [
+          "有状态 agent 服务的瓶颈越来越像存储系统：命中、队头阻塞与验证策略共同决定墙钟时间。",
+          "没有公开代码，实验平台集中于 GH200；不同互联和恢复比例下的收益可能明显变化。",
+          "应关注两类 workload 各自的条件化结果，而不是把最高 2.73× 当成普遍加速。"
+        ]
+      },
+      "related": [
+        {"title": "LMCache", "url": "https://github.com/LMCache/LMCache", "note": "共同使用 CPU／远端 KV 层次；ORAS 新增恢复期间的前跑与逐层验证。"},
+        {"title": "Continuum", "url": "https://arxiv.org/abs/2502.08122", "note": "共同针对有状态 LLM 服务；ORAS 用 full-hit bypass 和 partial-KV runahead 缩短恢复空洞。"},
+        {"title": "vLLM", "url": "https://github.com/vllm-project/vllm", "note": "ORAS 基于 vLLM 实现，但改变了 KV 恢复与请求准入的关键路径。"}
+      ]
+    },
+    {
+      "id": "portix",
+      "stableId": "arxiv:2612.31839v1",
+      "part": 1,
+      "title": "Portix：只迁移关键 KV，让请求先恢复、其余状态后台补齐",
+      "originalTitle": "Portix: Fast Live Migration for LLM Serving via Progressive KV Cache Transfer",
+      "shortName": "Portix",
+      "highlight": "利用注意力时间稳定性预测关键 KV，目标端先恢复服务，非关键 KV 在后台渐进回填。",
+      "tags": ["Live Migration", "KV Cache", "Scheduling"],
+      "method": "TiDEX 识别跨 token 稳定的重要 KV；迁移调度器选择适合迁移的请求，只发送关键子集以解锁目标端，然后后台补齐剩余缓存。",
+      "result": "主要 24×RTX 3090、100Gbps RDMA 实验中，相对 Llumnix 的 handoff latency 最高降低 6.89×、迁移体积约降 30%、源端 KV 最快 1.96–4.49× 释放；高负载下平均 TTFT 最高降 24.0%。",
+      "why": "它把 live migration 从“一次性复制全部 KV”改成可渐进完成的恢复协议，为弹性与负载均衡减少停顿。",
+      "limit": "代码未公开；关键 KV 预测的稳定性依赖模型与请求，RTX 3090 主平台和附加 A800 实验不足以覆盖更多互联与 MoE 场景。",
+      "links": [
+        {"label": "论文", "url": "https://arxiv.org/abs/2612.31839"},
+        {"label": "PDF", "url": "https://arxiv.org/pdf/2612.31839"}
+      ],
+      "score": [23, 19, 15, 15, 8, 6, 5],
+      "detail": {
+        "publication": ["Yu Zhao、Shihao Zhou、Boyu Liu、Zaige Fei、Han Tian、Di Chai、Dian Shen、Junxue Zhang", "中国科学技术大学、上海财经大学、东南大学", "v1 提交：2026-12-19 02:12:03 UTC；首次公共列表：2026-12-22", "arXiv:2612.31839v1 · cs.DC"],
+        "abstract": [
+          "Portix observes that a request can resume at the destination before every KV entry has moved. It predicts temporally stable critical KV, transfers that subset first, and refills the remainder while serving continues.",
+          "Portix 将 LLM 请求迁移拆成关键状态启动阶段与后台渐进回填阶段，并用注意力稳定性与请求选择降低恢复风险。"
+        ],
+        "technical": [
+          "现有 live migration 通常等待完整 KV 复制，长上下文下迁移体积、handoff stall 和源端显存占用都很高。",
+          "依据近期注意力模式估计未来关键 KV；优先传输关键子集，目标端恢复后并行搬运其余状态，并选择更适合迁移的请求。",
+          "源实例请求 → TiDEX 关键 KV → 优先 RDMA → 目标端恢复推理 → 后台回填 → 源端逐步释放。",
+          "新增量是把 KV 迁移变成可分阶段提交的协议，并把精度风险与迁移调度放进同一决策。",
+          "24×RTX 3090 24GB、100Gbps RDMA；Mistral-7B 与 Qwen2.5-32B，ShareGPT／Multi-News／GovReport；另有 8×A800、14B 模型 MATH-500。"
+        ],
+        "editorial": [
+          "弹性服务需要迁移长上下文而不让用户感知完整复制时延；渐进 KV 是很自然但此前证据不足的方向。",
+          "注意力稳定性不是严格保证；模型、层和任务变化可能增加回填前的质量风险。",
+          "结果同时报告 latency、footprint 与源端释放，证据较完整，但仍需公开实现和更广泛硬件复现。"
+        ]
+      },
+      "related": [
+        {"title": "Llumnix", "url": "https://arxiv.org/abs/2406.03243", "note": "共同做请求 live migration；Portix 的新增量是关键 KV 先行与后台回填。"},
+        {"title": "Mooncake", "url": "https://github.com/kvcache-ai/Mooncake", "note": "Mooncake 强调分布式 KV 传输与存储；Portix 聚焦运行中请求迁移的完成语义。"},
+        {"title": "H2O", "url": "https://arxiv.org/abs/2306.14048", "note": "同样利用少量重要 KV；H2O 面向缓存淘汰，Portix 用重要性决定迁移先后。"}
+      ]
+    },
+    {
+      "id": "stridekv",
+      "stableId": "arxiv:2612.35527v1",
+      "part": 1,
+      "title": "StrideKV：用批内共享步幅降低长上下文稀疏 KV 检索开销",
+      "originalTitle": "StrideKV: Efficient Sparse KV Cache Retrieval for Long-Context LLM Inference",
+      "shortName": "StrideKV",
+      "highlight": "不再让每个请求每步独立检索，而是整批按固定步幅同步更新并复用相邻 token 的工作集。",
+      "tags": ["Long Context", "Sparse Attention", "Batching"],
+      "method": "固定共享 stride，每 s 个 decode step 对整批请求执行一次检索；利用相邻 query 的工作集重叠，把 CPU–GPU 传输和检索同步到可批处理边界。",
+      "result": "单张 A100 80GB、60K–244K context 下，s=2 相对 ShadowKV 的 decode throughput 提高 34.4%–66.0%；RULER 与 LongBench v2 分数差分别控制在 0.60 与 0.34 以内。",
+      "why": "它直接解决稀疏 KV 方法中常被忽视的检索关键路径：异步逐请求更新会吞掉 attention 节省。",
+      "limit": "作者给出代码链接，但生成时仓库仍不可访问；实验主要是单卡 A100，stride 对更强动态批处理和非平稳注意力的影响仍待验证。",
+      "links": [
+        {"label": "论文", "url": "https://arxiv.org/abs/2612.35527"},
+        {"label": "PDF", "url": "https://arxiv.org/pdf/2612.35527"},
+        {"label": "作者代码链接（生成时尚不可访问）", "url": "https://github.com/iPPLab/StrideKV"}
+      ],
+      "score": [22, 18, 14, 14, 8, 7, 5],
+      "detail": {
+        "publication": ["Bin Xiao、Yuanhao Guo、Li Yuan、Yonghong Tian、Weihao Yu", "北京大学", "v1 提交：2026-12-21 18:59:57 UTC；首次公共列表：2026-12-22", "arXiv:2612.35527v1 · cs.DC"],
+        "abstract": [
+          "StrideKV synchronizes sparse-KV retrieval across a decode batch at a fixed stride. By reusing temporally overlapping working sets, it reduces retrieval and transfer frequency while keeping accuracy close to per-step retrieval.",
+          "StrideKV 将稀疏 KV 检索从每请求、每 token 的动态操作改成批内同步的周期更新，用短期工作集稳定性换取更高吞吐。"
+        ],
+        "technical": [
+          "稀疏 attention 减少 GPU 计算，却可能被 CPU 检索、传输和逐请求纠正的关键路径抵消。",
+          "整批共享检索间隔并在间隔内复用 KV 子集；每到 stride 边界重新检索，避免不同请求碎片化更新。",
+          "批请求 → stride 边界检索 → CPU／GPU 工作集同步 → s 步解码复用 → 下一次同步检索。",
+          "用统一批节奏替代细粒度动态纠正，使检索可以批量执行且更容易与 CUDA 图和连续批处理结合。",
+          "单张 80GB A100；Llama-3-8B-1M、GLM-4-9B-1M；60K–244K 上下文；对照 ShadowKV 及适配基线。"
+        ],
+        "editorial": [
+          "长上下文优化常只算 attention FLOPs；StrideKV 表明检索本身可占关键路径 68.3%–77.1%。",
+          "代码链接暂不可访问，且固定 stride 可能在注意力快速变化时损失质量或需要更频繁刷新。",
+          "吞吐与准确率口径交代较清楚，但应先在目标模型、长度和 batch 分布上复测 stride。"
+        ]
+      },
+      "related": [
+        {"title": "ShadowKV", "url": "https://arxiv.org/abs/2410.21465", "note": "共同用稀疏 KV 降低长上下文开销；StrideKV 重点减少每步检索与传输。"},
+        {"title": "Quest", "url": "https://arxiv.org/abs/2406.10774", "note": "Quest 用页级元数据选择 KV；StrideKV 的新增量是批内共享的周期检索调度。"},
+        {"title": "H2O", "url": "https://arxiv.org/abs/2306.14048", "note": "H2O 维护 heavy hitters；StrideKV 更强调检索工作集在相邻 decode step 的复用。"}
+      ]
+    },
+    {
+      "id": "agentcore-rl-toolkit",
+      "stableId": "arxiv:2612.31645v1",
+      "part": 2,
+      "title": "AgentCore RL Toolkit：为多轮工具调用捕获可训练的精确 token 轨迹",
+      "originalTitle": "AgentCore RL Toolkit: A Production-Grade Infrastructure for Reinforcement Learning of Agentic Systems",
+      "shortName": "AgentCore RL Toolkit",
+      "highlight": "把隔离环境、多轮分支轨迹、精确 token／log-prob／loss mask 与多种训练后端接成统一闭环。",
+      "tags": ["Agentic RL", "RL Infra", "Tool Use"],
+      "method": "AgentCore Runtime 承载长生命周期 agent 与 sandbox；rollout gateway 记录采样 token IDs、log-probs 和 loss masks，再将任务奖励与轨迹送入 verl、slime、SkyRL／Tinker 或 SageMaker。",
+      "result": "论文报告六类应用相对提升 11.6%–78.8%，并在终端任务中扩展到 1,000+ 并发环境；各应用的奖励、模型和基线不同，不能合并成单一质量结论。",
+      "why": "多轮 agent RL 的难点不只是 PPO／GRPO，而是让工具执行、分支对话与训练 token 精确对齐；该项目提供已开源的生产级数据面。",
+      "limit": "跨应用提升不可直接比较，基础设施本身不保证算法收益；云运行成本、环境安全和后端一致性仍需按部署验证。",
+      "links": [
+        {"label": "论文", "url": "https://arxiv.org/abs/2612.31645"},
+        {"label": "PDF", "url": "https://arxiv.org/pdf/2612.31645"},
+        {"label": "官方代码", "url": "https://github.com/awslabs/agentcore-rl-toolkit"},
+        {"label": "官方文档", "url": "https://awslabs.github.io/agentcore-rl-toolkit/guides/overview/"}
+      ],
+      "score": [22, 19, 15, 15, 9, 10, 5],
+      "detail": {
+        "publication": ["Yuzhe Lu、Like Hui、Youzhi Luo、Linbo Liu、Siheng Xiong、Yawei Wang、Qing Ping、Danylo Vashchilenko、Panpan Xu、Jun Huan", "Amazon Web Services", "v1 提交：2026-12-18 21:04:07 UTC；首次公共列表：2026-12-22", "arXiv:2612.31645v1 · cs.LG／cs.AI"],
+        "abstract": [
+          "AgentCore RL Toolkit connects isolated, long-running agent environments to token-accurate rollout capture and pluggable RL backends. It preserves sampled token IDs, log probabilities and masks across multi-turn and branching interactions.",
+          "该工具包把 agent sandbox、工具执行、轨迹网关与训练后端统一起来，重点解决多轮交互中训练数据与真实采样行为不一致的问题。"
+        ],
+        "technical": [
+          "普通单轮 RL pipeline 难以表示长生命周期环境、工具副作用、分支对话和 token 级 credit，采样端与训练端 tokenizer／kernel 差异还会造成错配。",
+          "Runtime 隔离会话和 sandbox；gateway 捕获精确 token 轨迹；任务侧返回奖励；适配层把轨迹交给不同训练框架并支持异步 actor–learner。",
+          "AgentCore Runtime／Sandbox ↔ rollout gateway ↔ token 轨迹与奖励 ↔ verl、slime、SkyRL／Tinker、SageMaker。",
+          "把多轮 agent 的环境状态与 token 级训练记录同时作为一等对象，并通过框架无关接口减少后端锁定。",
+          "六类应用；终端 workload 超过 1,000 个并发环境。官方仓库示例覆盖 MigrationBench、OfficeBench、SWE-Gym，但模型、奖励与基线均不同。"
+        ],
+        "editorial": [
+          "Agentic RL 的系统瓶颈正在从 rollout 数量转向轨迹忠实度、环境并发和训练端可消费性。",
+          "报告混合多种应用和后端，质量提升不能归因于单一组件；云服务依赖与成本也需单独核算。",
+          "这是一项 RL Infra 收录：价值在开放的数据与执行闭环，不把六项任务中的最大 78.8% 当成普适算法收益。"
+        ]
+      },
+      "related": [
+        {"title": "verl", "url": "https://github.com/volcengine/verl", "note": "verl 是支持的训练后端之一；AgentCore Toolkit 补充环境执行与多轮 token 轨迹采集。"},
+        {"title": "OpenRLHF", "url": "https://github.com/OpenRLHF/OpenRLHF", "note": "共同提供分布式 LLM RL；AgentCore 更聚焦长生命周期 agent 环境和后端无关 gateway。"},
+        {"title": "TRL", "url": "https://github.com/huggingface/trl", "note": "TRL 提供算法训练器；本工具包解决复杂 agent rollout 到训练后端之间的数据面与环境面。"}
+      ]
+    }
+  ],
+  "labSignals": [
+    {"id": "lmsysdojo", "title": "Google：真实 LLM 系统优化成为可训练任务", "note": "Google 参与的 LMSysDojo 把 vLLM／SGLang merged PR 还原为 GPU 环境；该信号引用 PART I，不重复计数。"},
+    {"id": "agentcore-rl-toolkit", "title": "Amazon：Agentic RL 基础设施从 demo 走向开放数据面", "note": "AWS 开源 AgentCore RL Toolkit 并公开多后端接口；该信号引用 PART II，不重复计数。"}
+  ],
+  "trends": [
+    {"window": "当日", "title": "KV 状态操作开始采用“先恢复服务、后台补齐”", "note": "ORAS 在恢复中前跑并验证，Portix 先传关键 KV 再回填；两者都把完整状态到齐从硬栅栏改为渐进提交。", "links": [{"label": "ORAS", "url": "https://arxiv.org/abs/2612.31797"}, {"label": "Portix", "url": "https://arxiv.org/abs/2612.31839"}]},
+    {"window": "近 7 日", "title": "系统优化代理的评测正在从内核题走向完整服务框架", "note": "LMSysDojo 用真实 merged PR、回归测试与端到端 GPU 指标构造任务，延伸了近期 kernel 生成基准的能力边界。", "links": [{"label": "LMSysDojo", "url": "https://lmsysdojo.github.io/"}]},
+    {"window": "近 30 日", "title": "Agentic RL 的基础设施边界转向精确轨迹与环境并发", "note": "AgentCore RL Toolkit 把 token 级记录、长生命周期 sandbox 和异步后端连接起来；这支持工程扩展，不等同于算法质量自动提升。", "links": [{"label": "AgentCore RL Toolkit", "url": "https://github.com/awslabs/agentcore-rl-toolkit"}]}
+  ],
+  "topics": [
+    {"id": "lmsysdojo", "label": "系统优化代理"},
+    {"id": "oras", "label": "KV 恢复前跑"},
+    {"id": "portix", "label": "渐进 KV 迁移"},
+    {"id": "stridekv", "label": "长上下文检索"},
+    {"id": "agentcore-rl-toolkit", "label": "Agentic RL 基础设施"}
+  ],
+  "archive": [
+    {"date": "2026-12-11", "title": "12.11"},
+    {"date": "2026-12-12", "title": "12.12"},
+    {"date": "2026-12-13", "title": "12.13"},
+    {"date": "2026-12-14", "title": "12.14"},
+    {"date": "2026-12-16", "title": "12.16"},
+    {"date": "2026-12-17", "title": "12.17"},
+    {"date": "2026-12-18", "title": "12.18"},
+    {"date": "2026-12-19", "title": "12.19"},
+    {"date": "2026-12-20", "title": "12.20"},
+    {"date": "2026-12-21", "title": "12.21"}
+  ],
+  "audit": "主动核验 arXiv 2026-12-22 的 cs.DC、cs.LG、cs.CL、cs.AI 公共列表，并检查 vLLM、SGLang、TensorRT-LLM、FlashInfer、LMCache、Mooncake、DeepSpeed、Triton、NCCL、NVSHMEM、Megatron-LM、TorchTitan、PyTorch、NeMo、Transformer Engine、OpenRLHF、verl、TRL 等官方仓库在北京时间窗口内的正式变更。筛除 PallasBench、PortBench 等以榜单／基准为主要贡献的候选，普通 Agent 应用、通用边缘 DNN 调度，以及 Downshift、HSD、BigRabbit 等未核实到重大 revision 的旧 replacement；核心框架仓库未发现足以单独主收录的重大正式更新。StrideKV 作者代码链接已显著展示，但生成时仓库不可访问，未宣称代码可复现。",
+  "inclusionBasis": "严格采用 2026-12-22 00:00–23:59（Asia/Shanghai）首次公开或重大更新作为依据。LMSysDojo 于 2026-10-31 提交，ORAS／Portix／AgentCore RL Toolkit 于 2026-12-18 至 19 日提交，均因 2026-12-22 首次进入 arXiv 公共列表而收录；StrideKV 于 2026-12-21 18:59:57 UTC 提交并在北京时间 12 月 22 日首次公共列表。报告不把更早提交误称为昨日提交。",
+  "deduplication": "以 arXiv ID+version、GitHub repo+release／commit 为稳定 ID，与 GitHub main 日报 metadata 和固定 Notion 页全部折叠日期记录去重。同一工作跨 arXiv 分类只计一次；PART III 仅引用 Google 与 Amazon 的主体入选项作为实验室信号，不增加独立工作数；12 月 21 日及更早已收录内容未重复。"
+}

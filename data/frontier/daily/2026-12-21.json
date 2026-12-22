@@ -3,6 +3,7 @@
   "date": "2026-12-21",
   "generatedAt": "2026-12-22T02:28:00+08:00",
   "previousDate": "2026-12-20",
+  "nextDate": "2026-12-22",
   "lead": "昨日首次公共列表集中出现两条推理系统主线：把 speculative decoding 的草稿与验证塞进同一持久 MegaKernel，以及把 KV 恢复的 CPU、DMA 与 SM 争用当作统一流水线；官方代码侧则补上 CUDA Graph 下变长 Top-K 和异步 GRPO 的数值稳定性。",
   "highlights": ["spec-mk", "perry-kv-restore", "flashinfer-gvr2-varlen"],
   "items": [
