@@ -3,6 +3,7 @@
   "date": "2026-12-22",
   "generatedAt": "2026-12-23T03:05:00+08:00",
   "previousDate": "2026-12-21",
+  "nextDate": "2026-12-23",
   "lead": "昨日首次公共列表的主线很集中：推理系统开始把 agentic workload 的 KV 恢复、迁移与长上下文检索做成可调度的数据路径；训练侧则补上面向多轮工具调用的 token 级 RL 基础设施。",
   "highlights": ["lmsysdojo", "oras", "portix"],
   "items": [

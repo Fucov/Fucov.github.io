@@ -1,0 +1,605 @@
+{
+  "kind": "daily",
+  "date": "2026-12-23",
+  "generatedAt": "2026-12-24T02:08:58+08:00",
+  "previousDate": "2026-12-22",
+  "lead": "推理侧的关键瓶颈是给 GPU 喂入正确的状态：Sluice 调跨 NUMA 回载，GroupIndex 减少长上下文索引扫描；训练侧，FocalRL 把全轨迹奖励细化为关键动作的修复反馈。",
+  "highlights": [
+    "sluice",
+    "groupindex",
+    "focalrl"
+  ],
+  "items": [
+    {
+      "id": "sluice",
+      "stableId": "arxiv:2612.36934v1",
+      "part": 1,
+      "shortName": "Sluice",
+      "title": "Sluice：跨 NUMA 放置 KV 缓存，绕开单路内存带宽上限",
+      "originalTitle": "Sluice: Scheduling Host Memory for KV-Cache Reloads on Multi-GPU Nodes",
+      "tags": [
+        "KV Cache",
+        "NUMA",
+        "PCIe／NVLink"
+      ],
+      "score": [
+        24,
+        19,
+        15,
+        15,
+        8,
+        5,
+        5
+      ],
+      "highlight": "双路主机内存分片后，8×B300 传输微基准达到 428 GB/s；回载请求中位 TTFT 较不感知 NUMA 的中继缩短 1.48–1.86×。",
+      "method": "把锁页 KV 池分到两个 CPU socket，借用本地 PCIe 链路，经 NVLink 汇聚到目标 GPU；有界暂停后台 offload，为阻塞请求的回载让路。",
+      "result": "作者在 8×B300 节点上测得，8 路传输微基准由单路内存池的 254.8 GB/s 升至 428.0 GB/s。8 个独立服务引擎回放多轮到达轨迹时，回载请求的中位 TTFT 为直接传输的 1/4.3–1/4.4、NUMA 无感知中继的 1/1.48–1/1.86。",
+      "why": "它把瓶颈从‘PCIe 链路不够’定位为‘单路内存控制器供不出数据’，并通过只换内存放置的消融验证因果。",
+      "limit": "主结果是一卡一引擎、PCIe + NVLink 拓扑；高负载下其他引擎的每输出 token 时间增加约 4.5%（相对 Direct）。未核实独立公开代码。",
+      "links": [
+        {
+          "label": "论文",
+          "url": "https://arxiv.org/abs/2612.36934"
+        },
+        {
+          "label": "PDF",
+          "url": "https://arxiv.org/pdf/2612.36934"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "Achref Rebai、Marco Canini",
+          "KAUST",
+          "v1 提交 2026-12-22（UTC 日期）；首次公共列表 2026-12-23",
+          "arXiv cs.DC · v1"
+        ],
+        "abstract": [
+          "Sluice spreads host-resident KV state across CPU sockets, borrows peer PCIe links for reloads, and arbitrates host reads against background writes. Experiments separate memory placement gains from path aggregation and measure latency under multi-engine serving.",
+          "同一主机中的多个 GPU 可以借链路搬 KV，但如果缓存只由一路 DRAM 供给，增加链路仍会平台化。Sluice 将数据放置、转发路径和读写优先级放入同一个 KV 管理层。"
+        ],
+        "technical": [
+          "长会话不活跃时将 KV 放在主机；恢复时，目的卡的 H2D 慢路径和后台 D2H 争用首 token 关键路径。",
+          "按 socket 和可用路径分片，利用空闲 GPU 临时接力；让回载优先，并给写回设置最大暂停预算。",
+          "双路锁页池 → socket 本地 PCIe → 帮助 GPU staging → NVLink → 目标 KV 池。",
+          "不同于只增加并发链路，它控制供给端 NUMA 布局；同一 socket 上的读写共享 DRAM 带宽。",
+          "8×B300；8 个引擎重放 3 种负载强度，直接 vLLM+LMCache 与 NUMA 无感知的多链路中继对照。另将 Llama-3-8B 和 Llama-2-13B 权重按同机制冷加载，这是独立实验。"
+        ],
+        "editorial": [
+          "先用 CPU 带宽账本定位瓶颈，再比较 NUMA 放置与传输路径，比单看 PCIe 利用率更有诊断价值。",
+          "小传输受固定开销约束；TP 下组内链路本就并行，可借链路取决于剩余 GPU。",
+          "优先复现单 socket／跨 socket／本地读三组微基准，再做混部 SLO 验证，不外推作者峰值。"
+        ]
+      },
+      "related": [
+        {
+          "title": "LMCache",
+          "url": "https://github.com/LMCache/LMCache",
+          "note": "同样将 KV 置于主机层；Sluice 在回载端补充多引擎共享 NUMA 与借链路调度。"
+        },
+        {
+          "title": "ORAS",
+          "url": "https://arxiv.org/abs/2612.31797",
+          "note": "都优化会话恢复；ORAS 用局部 KV 前跑与验证，Sluice 减少恢复 I/O 本身。"
+        },
+        {
+          "title": "InfiniGen",
+          "url": "https://www.usenix.org/conference/osdi24/presentation/lee",
+          "note": "同样面向主机 KV 访问；InfiniGen 主要减少访问的 KV，Sluice 优化已决定回载的数据路径。"
+        }
+      ]
+    },
+    {
+      "id": "groupindex",
+      "stableId": "arxiv:2612.37542v1",
+      "part": 1,
+      "shortName": "GroupIndex",
+      "title": "GroupIndex：让相邻查询共享一次长上下文索引扫描",
+      "originalTitle": "GroupIndex: Accelerating Sparse Attention via Learned Cross-Query Indexing",
+      "tags": [
+        "稀疏注意力",
+        "长上下文",
+        "Prefill"
+      ],
+      "score": [
+        23,
+        18,
+        14,
+        15,
+        9,
+        5,
+        5
+      ],
+      "highlight": "DeepSeek-V4-Flash 的 1M-token 实验中，索引最高 15.7×，端到端预填充最高 1.92×。",
+      "method": "离线从原索引的逐查询选择并集学习代理索引；每组共享扫描和候选集，原索引仍在候选集中逐查询精排，分层选择组宽和预算。",
+      "result": "DeepSeek-V4-Flash，8×H20 张量并行的 1M-token 端到端 prefill 相对原始 DSA 最高 1.92×；索引打分阶段最高 15.7×。质量另外在最长 1M 的 RULER 及最长约 512K 的 LongBench-v2、LongMemEval 样本验证。",
+      "why": "最重的成本可能不是稀疏 attention 本体，而是找 Top-K；每组共享的是粗筛，不是最终选择。",
+      "limit": "开源实现未核实；代理必须为相应模型校准，回退到跨域或低召回样本时的代价需要单独验证。",
+      "links": [
+        {
+          "label": "论文",
+          "url": "https://arxiv.org/abs/2612.37542"
+        },
+        {
+          "label": "PDF",
+          "url": "https://arxiv.org/pdf/2612.37542"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "Hong Liu、Junhan Shi、Lin Niu、Yi Su、Yuan Cheng、Guanghua Yu、Jianchen Zhu",
+          "腾讯",
+          "v1 提交 2026-12-22（UTC 日期）；首次公共列表 2026-12-23",
+          "arXiv cs.LG／cs.CL · v1"
+        ],
+        "abstract": [
+          "GroupIndex learns a shared candidate scan for neighboring queries, using the union of native per-query selections as supervision. It preserves the native indexer as a per-query refinement stage and calibrates group widths and candidate budgets per layer.",
+          "长上下文稀疏注意力也可能为每个查询扫描完整历史。作者以逐查询 Top-K 并集监督共享粗排，再保留原始精排，控制组内查询的独有需求被平均掉的风险。"
+        ],
+        "technical": [
+          "完整索引扫描随上下文拉长而变贵；平均相邻查询会掩盖少数查询独有的高分 key。",
+          "离线缓存激活与标签，联合训练查询聚合和打分映射；在给定设备和跨度下按层配置组宽与候选预算。",
+          "邻近查询分组 → learned surrogate 做一次前缀扫描 → 候选集 → 原生索引逐 query 精排 → 稀疏注意力。",
+          "学习目标是组内原选择的并集，不强制共享最终 Top-K。",
+          "DeepSeek-V4-Flash；8×H20 张量并行测整段 prefill，1M 时取 3 次中位；索引打分阶段为单设备分层 Kernel 测量。固定 g=16、c=2048 的 1M 端到端点为 1.89×；1.92× 为论文另报的最高值。"
+        ],
+        "editorial": [
+          "能把优化关注点从 attention kernel 转移到候选生成，适合诊断何时 DSA 索引主导预填充。",
+          "质量匹配是基准上的实证，不是数学上保证无损；旁路索引训练、分层配置和服务接入另有成本。",
+          "小规模先测候选召回与索引占比，再决定是否值得加入实际服务。"
+        ]
+      },
+      "related": [
+        {
+          "title": "DeepSeek Sparse Attention",
+          "url": "https://github.com/deepseek-ai/DeepSeek-V3.2",
+          "note": "原机制为逐 query 选 key；GroupIndex 共享粗筛、保留逐查询精排。"
+        },
+        {
+          "title": "Quest",
+          "url": "https://arxiv.org/abs/2406.10774",
+          "note": "都用候选选择降低访问成本；Quest 以页摘要选 KV 页，GroupIndex 学习邻近查询共享候选。"
+        },
+        {
+          "title": "StrideKV",
+          "url": "https://arxiv.org/abs/2612.35527",
+          "note": "都利用相邻访问相似性；StrideKV 复用 decode 工作集，GroupIndex 压缩 prefill 的前缀扫描次数。"
+        }
+      ]
+    },
+    {
+      "id": "lmcache-file-dma",
+      "stableId": "github:LMCache/LMCache@f5e930c6509eab77c75d35c4c7574dc317ed1333",
+      "part": 1,
+      "shortName": "LMCache FILE_DMA",
+      "title": "LMCache：文件命中按需读入 GPU staging，避免先占一份 DRAM L1",
+      "originalTitle": "Enable direct retrieve from GPUDirect-capable file systems into GPU staging buffers",
+      "tags": [
+        "KV Cache",
+        "存储",
+        "cuFile"
+      ],
+      "score": [
+        20,
+        17,
+        13,
+        14,
+        9,
+        9,
+        5
+      ],
+      "highlight": "H200、本地 NVMe、cuFile 兼容模式的原型中，32K 提示 TTFT 从 1222 ms 降到 722 ms；2K 反而变慢。",
+      "method": "查询锁定文件视图而不读数据；retrieve 时由 FILE_DMA 将文件读进 GPU staging，再搬入引擎 KV。支持 GDS 的环境才走真正直读。",
+      "result": "PR 原型：H200 + 单本地 NVMe（约 6.5 GB/s）+ Llama-3.1-8B，3 次中位；相对无缓存，32K TTFT 1222→722 ms，2K TTFT 50→67 ms。所有测试用 cuFile 兼容模式，不证明直读绕开 CPU 的收益。",
+      "why": "把磁盘命中记录与实际搬运拆开，允许请求锁定文件而不马上占用 DRAM L1 缓冲。",
+      "limit": "原型不是生产端到端验证；未实测 GDS 直读或远程文件系统，行为要求显式启用 shadow L1。",
+      "links": [
+        {
+          "label": "官方变更说明",
+          "url": "https://github.com/LMCache/LMCache/pull/7732"
+        },
+        {
+          "label": "已合并代码",
+          "url": "https://github.com/LMCache/LMCache/commit/f5e930c6509eab77c75d35c4c7574dc317ed1333"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "deng451e 与 LMCache 维护者（见 PR）",
+          "LMCache",
+          "main 合并：2026-12-23 14:38:38 +08",
+          "GitHub PR #7732，核心代码"
+        ],
+        "abstract": [
+          "LMCache adds a file-backed shadow view that lets lookup bind a file without materializing it in DRAM. Retrieval uses a cuFile-based staging path, with true direct transfer contingent on filesystem support.",
+          "过去文件层命中会先分配一份 DRAM L1。新路径把锁定和读取拆开：预取阶段只绑定文件，真正取 KV 时才经 FILE_DMA 读入 GPU staging。"
+        ],
+        "technical": [
+          "文件命中到 GPU KV 间的 DRAM L1 常驻缓冲浪费容量。",
+          "受锁定的 lookup 走存储 shadow；warm-up 保留 DRAM L1；用 cuFile 读取。",
+          "文件 L2 → 只含路径和租约的 shadow L1 → FILE_DMA/GPU staging → vLLM KV。",
+          "重新定义锁定型 prefetch 的语义：保存可检索的对象视图，不等价于搬运字节。",
+          "同卡同盘原型，2K、8K、16K、32K 提示与 5 req/s 回放；无缓存对照，并非与旧文件缓存路径逐项对照。"
+        ],
+        "editorial": [
+          "让磁盘缓存更接近按需数据源；短请求可保留直接 prefill 策略。",
+          "跨适配器删除与远程文件系统阻塞仍是边界；不能从兼容模式测得真正 GDS 效果。",
+          "先查 cuFile 是否真的走 direct，再在同 workload 对照旧文件 L1、FILE_DMA 和无缓存。"
+        ]
+      },
+      "related": [
+        {
+          "title": "NVIDIA GPUDirect Storage",
+          "url": "https://docs.nvidia.com/gpudirect-storage/",
+          "note": "提供 cuFile 与直读技术；此 PR 把它接入 KV 缓存检索协议。"
+        },
+        {
+          "title": "Mooncake",
+          "url": "https://github.com/kvcache-ai/Mooncake",
+          "note": "同样分层管理 KV；本 PR 针对文件后端和单跳 staging，不是跨节点分布式存储。"
+        },
+        {
+          "title": "Sluice",
+          "url": "https://arxiv.org/abs/2612.36934",
+          "note": "同属 KV 回载；Sluice 调度主机 DRAM，FILE_DMA 关注文件到 staging 的路径。"
+        }
+      ]
+    },
+    {
+      "id": "focalrl",
+      "stableId": "arxiv:2612.37570v1",
+      "part": 2,
+      "shortName": "FocalRL",
+      "title": "FocalRL：从关键错误处重放局部轨迹，为超长程 Agent 分配信用",
+      "originalTitle": "Focal Credit Assignment for Ultra Long-Horizon Agentic Reinforcement Learning",
+      "tags": [
+        "Agentic RL",
+        "奖励与验证",
+        "信用分配"
+      ],
+      "score": [
+        23,
+        19,
+        15,
+        14,
+        9,
+        9,
+        5
+      ],
+      "highlight": "Qwen3.5-9B 在同评测设置下 BrowseComp 从 43.5% 到 57.9%；另测 80 步，墙钟从 32 到 40 小时。",
+      "method": "定位失败长轨迹的关键错误，恢复到该交互状态，采样有限步数的修复分支，以修复准则打分，并和全轨迹结果奖励一起优化。",
+      "result": "Qwen3.5-9B 在同评测设置下 BrowseComp 为 57.9%，GRPO 为 43.5%。单独的深研 80 步成本表：墙钟 32→40 小时，总成本估计约 +7%；不把同 rollout 预算理解为同墙钟或同调用成本。",
+      "why": "信用不必给整条轨迹的所有动作相同系数：关键状态可用近程分支监督，较少受后续随机交互影响。",
+      "limit": "定位与准则依赖额外模型调用；环境需能恢复，分支收益随 locator 质量、rollout 长度及域变化。相关成本实验 GPU 型号未核实。",
+      "links": [
+        {
+          "label": "论文",
+          "url": "https://arxiv.org/abs/2612.37570"
+        },
+        {
+          "label": "PDF",
+          "url": "https://arxiv.org/pdf/2612.37570"
+        },
+        {
+          "label": "官方代码",
+          "url": "https://github.com/microsoft/FocalRL"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "Shengda Fan、Zihao Tang、Shengze Huang、Murong Ma、Haizhen Huang、Weiwei Deng、Yeyun Gong、Jian Jiao、Yankai Lin",
+          "微软、浙江大学、新加坡国立大学、中国人民大学等",
+          "v1 提交 2026-12-22（UTC 日期）；首次公共列表 2026-12-23",
+          "arXiv cs.LG／cs.AI · ICLR 2027（作者标注）"
+        ],
+        "abstract": [
+          "FocalRL locates important mistakes in failed agent trajectories, restores the corresponding states and samples short alternatives. A local rubric grades repairs, while whole-trajectory rewards continue to supervise task completion.",
+          "与其把失败平均归因给所有动作，不如保存错误发生前的环境，从那里探索可修复的短分支。训练同时使用完整任务反馈和局部修复反馈。"
+        ],
+        "technical": [
+          "全轨迹 GRPO 优势既受先前历史价值偏移影响，也受后续工具反馈随机性影响。",
+          "定位器筛错误、生成 rubric，回滚状态并采样短分支；两组样本分别归一化后共同更新策略。",
+          "完整轨迹进入 outcome 分支；失败轨迹恢复关键状态后进入 focal 分支，再合并到策略优化。",
+          "将动作级局部学习信号从完整交互结果中解耦，并用过程规则直接衡量修复。",
+          "Qwen3.5 4B/9B 的深研与软件任务，作者对照 GRPO；4B SWE-bench Verified 从 39.0% 到 44.0%。80 步成本表使用 9B locator/PRM，额外调用与 rollout 部分重叠。"
+        ],
+        "editorial": [
+          "对长程工具任务，复现应拆看定位质量、分支采样效率、任务分数与墙钟。",
+          "无法恢复真实副作用的工具环境不自然适用；rubric 可能误判或偏向特定修复路线。",
+          "表中质量和成本来自不同对照口径，不应据此计算跨任务投资回报。"
+        ]
+      },
+      "related": [
+        {
+          "title": "GRPO／DeepSeekMath",
+          "url": "https://arxiv.org/abs/2402.03300",
+          "note": "用组相对奖励更新；FocalRL 另建关键状态局部组。"
+        },
+        {
+          "title": "STIR",
+          "url": "https://arxiv.org/abs/2612.26329",
+          "note": "同样利用失败现场；FocalRL 强调关键错误定位与 rubric 局部信用，而非把修复简单当作终局成功。"
+        },
+        {
+          "title": "AgentCore RL Toolkit",
+          "url": "https://arxiv.org/abs/2612.31645",
+          "note": "提供精确多轮轨迹的数据面；FocalRL 定义这些轨迹上的训练信号。"
+        }
+      ],
+      "officialImage": {
+        "url": "https://raw.githubusercontent.com/microsoft/FocalRL/12e9945b1728cfec6fab5058a56d6c7bce856c34/assets/overview.png",
+        "source": "https://github.com/microsoft/FocalRL/blob/12e9945b1728cfec6fab5058a56d6c7bce856c34/README.md",
+        "alt": "FocalRL 官方流程图：完整任务轨迹与局部修复轨迹共同优化策略",
+        "credit": "Microsoft FocalRL 官方仓库"
+      }
+    },
+    {
+      "id": "basil-1b",
+      "stableId": "arxiv:2612.37545v1",
+      "part": 2,
+      "shortName": "Basil 1B",
+      "title": "Basil 1B：单节点从零训练块扩散推理模型",
+      "originalTitle": "Basil 1B: Building a Reasoning Diffusion Language Model with Resource-Efficient Training",
+      "tags": [
+        "块扩散",
+        "RL 算法",
+        "训练配方"
+      ],
+      "score": [
+        22,
+        17,
+        14,
+        13,
+        8,
+        10,
+        5
+      ],
+      "highlight": "技术报告披露预训练与微调约 89B token、1500 H200 GPU 小时；官方卡明确给出解码质量与速度的对应点。",
+      "method": "32-token 块内做 uniform-state 扩散，复用中间层并做自条件；SFT 后用验证奖励做分域 RL，合并专家更新并做时间自蒸馏。",
+      "result": "论文报告预训练与微调约 89B token、单节点约 1500 H200 GPU 小时（不含全流程同口径）。官方卡：TSD、单 H200、BF16 prefix_eb，报告所用任务聚合得分 50.93%，903 tok/s；TSD 的另一 FP8 点更快，但质量下降。",
+      "why": "公开训练成本、不同解码配置及官方代码，使资源有限的团队可有条件地比较扩散推理与自回归方案。",
+      "limit": "仅 1B 级；不同模型 FLOPs 是估算，不能当等质量严格控参比较。12-23 收录的是新技术报告，不把较早模型卡／代码写成当日首发。",
+      "links": [
+        {
+          "label": "论文",
+          "url": "https://arxiv.org/abs/2612.37545"
+        },
+        {
+          "label": "PDF",
+          "url": "https://arxiv.org/pdf/2612.37545"
+        },
+        {
+          "label": "官方训练／推理代码",
+          "url": "https://github.com/Rhine-AI-Lab/basil"
+        },
+        {
+          "label": "官方模型卡及权重",
+          "url": "https://huggingface.co/Rhine-AI/basil-1b"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "Andrea Miele、Riccardo Tripodi、Robin Faro、Kimon Protopapas、Aurelien Lucchi、Ilija Bogunovic",
+          "巴塞尔大学 Rhine AI Lab",
+          "v1 提交 2026-12-22（UTC 日期）；技术报告首次公共列表 2026-12-23",
+          "arXiv cs.LG · v1"
+        ],
+        "abstract": [
+          "Basil is a small reasoning model trained from scratch with block diffusion, repeated middle layers and self-conditioning. The report describes resource use across training stages, verification-based post-training, and a dedicated inference path.",
+          "Basil 以块为生成单元：历史块保持固定并缓存，当前块并行去噪。作者公布单节点训练配方，也展示在推理速度与正确率之间如何选择解码策略。"
+        ],
+        "technical": [
+          "小模型既要承受多步去噪开销，又缺少训练预算使其具备数学和代码推理能力。",
+          "采用循环主干和 32-token 块，分阶段 SFT、可验证 RL、专家合并和时间自蒸馏。",
+          "嵌入／前置层 → 重复中间层 → 后置层；推理在块内去噪，已提交前缀进入缓存。",
+          "报告将模型、训练资源和提交多个 token 的推理实现放在同一口径下披露。",
+          "一节点 H200 训练；数学与代码任务分别验证，官方卡的 TSD BF16 与 FP8 属不同解码点；论文给出独立训练消融。"
+        ],
+        "editorial": [
+          "对小团队更有用的是公开阶段成本和对应速度—质量坐标，而非单看峰值 token/s。",
+          "大参数规模表现未知；全流程与前期训练 GPU 小时不可混用。",
+          "把它作为块扩散复现底座；公开代码和模型卡是不同入口。"
+        ]
+      },
+      "related": [
+        {
+          "title": "LLaDA",
+          "url": "https://arxiv.org/abs/2502.09992",
+          "note": "同为离散扩散语言模型；Basil 聚焦小模型的块式状态更新、公开训练配方与快速解码。"
+        },
+        {
+          "title": "Block Diffusion",
+          "url": "https://arxiv.org/abs/2503.09573",
+          "note": "共同使用块式生成；Basil 集成 uniform-state、循环深度和后训练。"
+        },
+        {
+          "title": "Gemma 3",
+          "url": "https://arxiv.org/abs/2503.19786",
+          "note": "作为自回归邻近规模参照；不能从参数数相近推断训练成本或速度公平。"
+        }
+      ]
+    },
+    {
+      "id": "verl-mooncake",
+      "stableId": "github:verl-project/verl@a0a9541f76bfe1200276d1d2d6eca6f9f4e98d84",
+      "part": 2,
+      "shortName": "verl × Mooncake",
+      "title": "verl：为同一训练任务的 vLLM rollout 副本共享 Mooncake 前缀 KV",
+      "originalTitle": "Offload vLLM rollout KV to a Mooncake cache pool",
+      "tags": [
+        "RL Infra",
+        "Rollout",
+        "KV Cache"
+      ],
+      "score": [
+        20,
+        16,
+        13,
+        14,
+        9,
+        10,
+        5
+      ],
+      "highlight": "已合并共享池与权重更新失效协议；PR 有 CPU 配置／连接器测试，未给出端到端训练吞吐。",
+      "method": "每个 Ray job 复用一个 Mooncake master；非 PD 用 Store，PD 先查原有 P2P 连接，再查共享 Store；权重更新清理上一版本外部 KV。",
+      "result": "官方 PR 已合并，覆盖 pool 配置、生命周期和 PD 连接器的 CPU 合约测试；未新增端到端 Mooncake 训练 CI，也无 GPU 训练质量、采样吞吐或墙钟收益。",
+      "why": "把训练采样侧的跨副本复用做成可选的一等配置，同时显式处理权重代际、重启和缓存失效。",
+      "limit": "默认关闭，仅 vLLM rollout，separate_async 当前不支持；不能把 sync/colocate_async 的可接入性解读为异步分离训练已验证。",
+      "links": [
+        {
+          "label": "官方变更说明",
+          "url": "https://github.com/verl-project/verl/pull/8645"
+        },
+        {
+          "label": "已合并代码",
+          "url": "https://github.com/verl-project/verl/commit/a0a9541f76bfe1200276d1d2d6eca6f9f4e98d84"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "zhichao-lin 与 verl 维护者（见 PR）",
+          "verl 开源项目",
+          "main 合并：2026-12-23 23:26:06 +08",
+          "GitHub PR #8645，核心代码"
+        ],
+        "abstract": [
+          "The PR introduces a per-Ray-job Mooncake prefix-cache pool for vLLM rollout replicas. It preserves the existing peer-to-peer transfer path in disaggregated configurations and resets external cached state across weight updates.",
+          "共享一个缓存池能减少多个副本重复处理相同前缀的机会成本，但训练换权重后原 KV 不能直接复用。该变更把连接器顺序与外部缓存失效一起封装。"
+        ],
+        "technical": [
+          "各 rollout 副本 KV 不互通；手写外部连接配置不等价于任务级生命周期管理。",
+          "为同一 Ray job 启动或复用 master，把连接配置注入各副本；权重刷新保留已有 connector reset。",
+          "Ray driver → Mooncake master → 多 vLLM 副本；PD 路径依次使用 P2P 和 Store。",
+          "新增的是任务级共享池与生命周期集成，不是第一次出现手写 MooncakeStoreConnector。",
+          "PR 列出 CPU 验证；Ascend 重连路径和真实跨设备训练不应仅凭合约测试推断性能。"
+        ],
+        "editorial": [
+          "共享池是否划算取决于跨副本命中能否抵消查找、传输与权重刷新清理。",
+          "仅支持约定的连接器及训练模式；GPU 休眠模式另有 RDMA 条件。",
+          "复测应同时记录命中率、重算量、rollout tok/s、等待时间与刷新开销；本期不给未报告的性能数字。"
+        ]
+      },
+      "related": [
+        {
+          "title": "verl #6373",
+          "url": "https://github.com/verl-project/verl/pull/6373",
+          "note": "先前已支持手写 Store 和权重更新时 reset；新变更加入一等配置、master 及生命周期。"
+        },
+        {
+          "title": "Mooncake",
+          "url": "https://github.com/kvcache-ai/Mooncake",
+          "note": "提供 KV 存储／传输；此次新增位于 RL rollout 的编排层。"
+        },
+        {
+          "title": "vLLM",
+          "url": "https://github.com/vllm-project/vllm",
+          "note": "底层提供 prefix caching；此次扩展任务内跨副本复用及代际清理。"
+        }
+      ]
+    }
+  ],
+  "labSignals": [
+    {
+      "id": "groupindex",
+      "title": "腾讯 · 长上下文稀疏注意力的查询分组索引",
+      "note": "作者机构来自论文；引用推理卡，不再计独立项目。"
+    },
+    {
+      "id": "focalrl",
+      "title": "微软及合作者 · 超长轨迹的局部信用分配",
+      "note": "官方代码已核实；引用训练卡，不再计独立项目。"
+    }
+  ],
+  "trends": [
+    {
+      "title": "当日 · 缓存存在不等于缓存便宜",
+      "note": "Sluice 定位 DRAM 供给端，LMCache FILE_DMA 把文件命中与搬运拆开，verl 另处理 rollout 副本之间的复用；工作负载与指标不直接相加。",
+      "links": [
+        {
+          "label": "Sluice",
+          "url": "https://arxiv.org/abs/2612.36934"
+        },
+        {
+          "label": "LMCache",
+          "url": "https://github.com/LMCache/LMCache/pull/7732"
+        },
+        {
+          "label": "verl",
+          "url": "https://github.com/verl-project/verl/pull/8645"
+        }
+      ]
+    },
+    {
+      "title": "近 7 日 · 长交互 RL 开始显式处理轨迹里的关键状态",
+      "note": "STIR 与 FocalRL 利用失败现场，AgentCore RL Toolkit 提供捕获多轮 token 轨迹的数据面。前两者是学习机制，后者不是算法质量证据。",
+      "links": [
+        {
+          "label": "STIR",
+          "url": "https://arxiv.org/abs/2612.26329"
+        },
+        {
+          "label": "FocalRL",
+          "url": "https://arxiv.org/abs/2612.37570"
+        },
+        {
+          "label": "ART",
+          "url": "https://arxiv.org/abs/2612.31645"
+        }
+      ]
+    }
+  ],
+  "topics": [
+    {
+      "id": "sluice",
+      "label": "Sluice"
+    },
+    {
+      "id": "groupindex",
+      "label": "GroupIndex"
+    },
+    {
+      "id": "lmcache-file-dma",
+      "label": "LMCache FILE_DMA"
+    },
+    {
+      "id": "focalrl",
+      "label": "FocalRL"
+    },
+    {
+      "id": "basil-1b",
+      "label": "Basil 1B"
+    },
+    {
+      "id": "verl-mooncake",
+      "label": "verl × Mooncake"
+    }
+  ],
+  "archive": [
+    {
+      "date": "2026-12-17",
+      "title": "12.17"
+    },
+    {
+      "date": "2026-12-18",
+      "title": "12.18"
+    },
+    {
+      "date": "2026-12-19",
+      "title": "12.19"
+    },
+    {
+      "date": "2026-12-20",
+      "title": "12.20"
+    },
+    {
+      "date": "2026-12-21",
+      "title": "12.21"
+    },
+    {
+      "date": "2026-12-22",
+      "title": "12.22"
+    }
+  ],
+  "audit": "查 arXiv 12-23 cs.DC／cs.CL／cs.LG／cs.AI，并按推理、分布式训练、RL 算法／长交互／工程线筛查。当日 GitHub 提交抽检覆盖 vLLM、SGLang、TensorRT-LLM、FlashInfer、LMCache、Mooncake、DistServe、DeepSpeed、Triton、NCCL、NVSHMEM、Megatron-LM、TorchTitan、PyTorch Distributed、Transformer Engine、OpenRLHF、verl、TRL；高活跃仓库仅抽样，不主张穷尽。DeepSpeed v0.20.4 正式发布在窗内，包含多项此前合并的功能，未将旧功能逐项重计；Megatron TE MoE partial CUDA Graph、vLLM 混合 KV range load 留作观察，当前未纳入主卡。Kimi 官方 K3.2 Flash 公告为 12-22；已有 GLM-5.4 的适配文档不是模型首次发布。Bevy 等 replacement 未核实重大增量；Duet 属专用加速器设计，Dresha 属泛 GPU 共驻测试，未挤占本期主线。未逐一核实的实验室或项目入口不能据此判为没有更新。",
+  "inclusionBasis": "采用北京时间 12-23 自然日。论文按 arXiv 官方 12-23 新列表收录，v1 提交日期另列；Basil 收录依据为技术报告，不是权重首发。两项核心代码以实际 PR merged_at 转换为北京时间。",
+  "deduplication": "对照 GitHub main 的结构化日报及固定 Notion 折叠日期，论文按基 ID 和版本，代码按仓库与合并 SHA；腾讯与微软信号引用正文，不重复计数。"
+}
