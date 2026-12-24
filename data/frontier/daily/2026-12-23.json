@@ -3,6 +3,7 @@
   "date": "2026-12-23",
   "generatedAt": "2026-12-24T02:08:58+08:00",
   "previousDate": "2026-12-22",
+  "nextDate": "2026-12-24",
   "lead": "推理侧的关键瓶颈是给 GPU 喂入正确的状态：Sluice 调跨 NUMA 回载，GroupIndex 减少长上下文索引扫描；训练侧，FocalRL 把全轨迹奖励细化为关键动作的修复反馈。",
   "highlights": [
     "sluice",

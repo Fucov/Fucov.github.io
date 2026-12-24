@@ -1,0 +1,170 @@
+{
+  "kind": "weekly",
+  "date": "2026-12-24",
+  "startDate": "2026-12-17",
+  "generatedAt": "2026-12-25T02:08:03+08:00",
+  "lead": "本周三项最值得复用的做法：先平衡 rollout 与训练、再调陈旧度；先定位 NUMA 供给瓶颈、再叠传输链路；长程 RL 把反馈落到可回放的关键失败点。",
+  "highlights": [
+    "async-rl-balance",
+    "sluice",
+    "focalrl"
+  ],
+  "items": [
+    {
+      "id": "async-rl-balance",
+      "stableId": "arxiv:2612.39594v1",
+      "title": "异步 RL：先平衡训练与采样节点，再设陈旧度上限",
+      "originalTitle": "Asynchronous RL Done Right: Balance the Nodes Before Bounding Staleness",
+      "tags": [
+        "RL Infra",
+        "Async RL",
+        "Policy lag"
+      ],
+      "method": "对 trainer 消耗、rollout 供给、在途样本与缓冲占用建模，先找性能配平点，再设版本滞后上限并监测实际训练样本。",
+      "result": "Qwen3-4B、8×4 GB300、样本级损失，1:7→2:6，Wmax∈{12,16,28} 平均稳态更新吞吐 2.15×；2:6 在 Wmax≥4 的实际陈旧度 2.8–3.2。整组推理 RL 的 300 步墙钟为训练受限基线的 1/1.70–1/2.11，达到目标 AIME 精度为 1/1.47–1/2.24。",
+      "why": "才有了一个能解释‘吞吐一样、陈旧度差十倍’的工程模型。硬设上限不能解决训练端慢，过紧还会浪费已完成 rollout。",
+      "limit": "59 次推理 RL 的崩溃阈值是观察值；16×4 GB200 的 60 步 Agentic RL 不测下游质量。未核实该论文专用代码，链接仅为已公开框架。",
+      "links": [
+        {
+          "label": "论文",
+          "url": "https://arxiv.org/abs/2612.39594"
+        },
+        {
+          "label": "PDF",
+          "url": "https://arxiv.org/pdf/2612.39594"
+        },
+        {
+          "label": "实验框架：NeMo RL",
+          "url": "https://github.com/NVIDIA-NeMo/RL"
+        }
+      ],
+      "shortName": "异步 RL 节点配比",
+      "highlight": "8 节点 × 4 GB300 的 Qwen3-4B 数学 RL，训练:采样 1:7→2:6，稳态更新吞吐约 2.15×（对指定上限取平均）。",
+      "daily": {
+        "date": "2026-12-24",
+        "id": "async-rl-balance"
+      }
+    },
+    {
+      "id": "sluice",
+      "stableId": "arxiv:2612.36934v1",
+      "title": "Sluice：跨 NUMA 放置 KV 缓存，绕开单路内存带宽上限",
+      "originalTitle": "Sluice: Scheduling Host Memory for KV-Cache Reloads on Multi-GPU Nodes",
+      "tags": [
+        "KV Cache",
+        "NUMA",
+        "PCIe／NVLink"
+      ],
+      "method": "把锁页 KV 池分到两个 CPU socket，借用本地 PCIe 链路，经 NVLink 汇聚到目标 GPU；有界暂停后台 offload，为阻塞请求的回载让路。",
+      "result": "8×B300 上回放多轮会话，回载请求中位 TTFT 相对 NUMA 无感知中继为 1/1.48–1/1.86；428 GB/s 是传输微基准。高负载下其他引擎每输出 token 时间比直接路径高约 4.5%。",
+      "why": "它把瓶颈从‘PCIe 链路不够’定位为‘单路内存控制器供不出数据’，并通过只换内存放置的消融验证因果。",
+      "limit": "主结果是一卡一引擎、PCIe + NVLink 拓扑；高负载下其他引擎的每输出 token 时间增加约 4.5%（相对 Direct）。未核实独立公开代码。",
+      "links": [
+        {
+          "label": "论文",
+          "url": "https://arxiv.org/abs/2612.36934"
+        },
+        {
+          "label": "PDF",
+          "url": "https://arxiv.org/pdf/2612.36934"
+        }
+      ],
+      "shortName": "Sluice",
+      "highlight": "双路主机内存分片后，8×B300 传输微基准达到 428 GB/s；回载请求中位 TTFT 较不感知 NUMA 的中继缩短 1.48–1.86×。",
+      "daily": {
+        "date": "2026-12-23",
+        "id": "sluice"
+      }
+    },
+    {
+      "id": "focalrl",
+      "stableId": "arxiv:2612.37570v1",
+      "title": "FocalRL：从关键错误处重放局部轨迹，为超长程 Agent 分配信用",
+      "originalTitle": "Focal Credit Assignment for Ultra Long-Horizon Agentic Reinforcement Learning",
+      "tags": [
+        "Agentic RL",
+        "奖励与验证",
+        "信用分配"
+      ],
+      "method": "定位失败长轨迹的关键错误，恢复到该交互状态，采样有限步数的修复分支，以修复准则打分，并和全轨迹结果奖励一起优化。",
+      "result": "Qwen3.5-9B 同一评测设置中 BrowseComp 43.5%→57.9%；独立 80 步成本对照墙钟 32→40 小时，不能把更准读成更快。",
+      "why": "信用不必给整条轨迹的所有动作相同系数：关键状态可用近程分支监督，较少受后续随机交互影响。",
+      "limit": "定位与准则依赖额外模型调用；环境需能恢复，分支收益随 locator 质量、rollout 长度及域变化。相关成本实验 GPU 型号未核实。",
+      "links": [
+        {
+          "label": "论文",
+          "url": "https://arxiv.org/abs/2612.37570"
+        },
+        {
+          "label": "PDF",
+          "url": "https://arxiv.org/pdf/2612.37570"
+        },
+        {
+          "label": "官方代码",
+          "url": "https://github.com/microsoft/FocalRL"
+        }
+      ],
+      "shortName": "FocalRL",
+      "highlight": "Qwen3.5-9B 在同评测设置下 BrowseComp 从 43.5% 到 57.9%；另测 80 步，墙钟从 32 到 40 小时。",
+      "daily": {
+        "date": "2026-12-23",
+        "id": "focalrl"
+      },
+      "officialImage": {
+        "url": "https://raw.githubusercontent.com/microsoft/FocalRL/12e9945b1728cfec6fab5058a56d6c7bce856c34/assets/overview.png",
+        "source": "https://github.com/microsoft/FocalRL/blob/12e9945b1728cfec6fab5058a56d6c7bce856c34/README.md",
+        "credit": "Microsoft FocalRL 官方仓库",
+        "alt": "完整任务轨迹和关键错误后的局部修复轨迹共同更新策略"
+      }
+    }
+  ],
+  "archive": [
+    {
+      "date": "2026-12-17",
+      "title": "12.17"
+    },
+    {
+      "date": "2026-12-18",
+      "title": "12.18"
+    },
+    {
+      "date": "2026-12-19",
+      "title": "12.19"
+    },
+    {
+      "date": "2026-12-20",
+      "title": "12.20"
+    },
+    {
+      "date": "2026-12-21",
+      "title": "12.21"
+    },
+    {
+      "date": "2026-12-22",
+      "title": "12.22"
+    },
+    {
+      "date": "2026-12-23",
+      "title": "12.23"
+    }
+  ],
+  "inclusionBasis": "北京时间 12-17 至 12-24；上一期结束日 12-17 与本期重叠，覆盖边界对照核查、不重复入选；新增池按 12-18 至 12-24。优先有机制、对照与边界条件的研究。",
+  "deduplication": "对照 12-17 周报的稳定 ID 与 GitHub main 日报、固定 Notion 折叠索引。每个 ID 只计一次；保留原日报卡链接。",
+  "audit": "核对 12-17–12-23 的公开归档和固定 Notion 日期记录，并把本次 12-24 日报纳入同一遴选。12-19 日报为明确空报；未归档的资料不能按零新增推断。约三项按证据与复现价值精选，不是全量排行；框架链接不等同于论文专用代码。",
+  "trends": [
+    {
+      "title": "本期 · 稳态计数不能替代测量真正的关键路径",
+      "note": "Sluice 区分本地 DRAM 与链路瓶颈；异步 RL 论文区分稳态更新速率、实际样本年龄和达到目标精度所需时间。",
+      "links": [
+        {
+          "label": "Sluice",
+          "url": "https://arxiv.org/abs/2612.36934"
+        },
+        {
+          "label": "异步 RL 节点配比",
+          "url": "https://arxiv.org/abs/2612.39594"
+        }
+      ]
+    }
+  ]
+}

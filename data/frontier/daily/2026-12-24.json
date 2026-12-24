@@ -1,0 +1,590 @@
+{
+  "kind": "daily",
+  "date": "2026-12-24",
+  "generatedAt": "2026-12-25T02:08:03+08:00",
+  "previousDate": "2026-12-23",
+  "lead": "推理侧，真正卡住 KV 的可能是调度信号、芯片内部 I/O 或慢存储；训练侧，异步 RL 的节点配比比单独收紧陈旧度上限更值得先调。",
+  "highlights": [
+    "async-rl-balance",
+    "vllm-far",
+    "chiplet-serving"
+  ],
+  "items": [
+    {
+      "id": "vllm-far",
+      "stableId": "github:vllm-project/vllm@835655410c916dad6d6823235ba3eb0802d1b8b9",
+      "part": 1,
+      "shortName": "vLLM FAR",
+      "title": "vLLM FAR：在最后一次 Prefill 的 CUDA 事件上启动 KV 交接",
+      "originalTitle": "Forward-anchored producer send readiness for Mooncake & NIXL Push",
+      "tags": [
+        "PD 分离",
+        "RDMA",
+        "KV 交接"
+      ],
+      "score": [
+        23,
+        19,
+        14,
+        15,
+        9,
+        10,
+        5
+      ],
+      "highlight": "跨两节点 4×H200、Qwen3-32B、16K 提示：NIXL Push 对照下平均端到端 TTFT 从 5.82 s 降至 4.42 s。",
+      "method": "最后一个 prefill step 提前登记合格发送；用前向结束事件把关 RDMA 写入；发送完成状态等调度层提交或取消后才上报。",
+      "result": "PR 的跨节点 400Gbps RoCEv2 ABBA 对照：Qwen3-32B、1P TP1×PP2、1D TP2×PP1、NIXL Push、16,384 token、0.65 QPS、每段 16 请求。交接间隔 p50 2084.6→234.3 ms；平均端到端 TTFT 5824.6→4415.0 ms（−24.2%）。",
+      "why": "它改动的是控制面何时确认数据可发，避免 P 端在流水线或异步调度中凭空等一轮；端到端结果比交接倍数更能指导部署。",
+      "limit": "只适用于重叠执行下特定的单 token、非可恢复、最后分块 prefill；PR 工作负载规模有限，亦未宣称任意场景都有相同收益。",
+      "links": [
+        {
+          "label": "官方 PR",
+          "url": "https://github.com/vllm-project/vllm/pull/69857"
+        },
+        {
+          "label": "已合并代码",
+          "url": "https://github.com/vllm-project/vllm/commit/835655410c916dad6d6823235ba3eb0802d1b8b9"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "wjinxu 与 vLLM 贡献者（见 PR）",
+          "vLLM 社区",
+          "main 合并：2026-12-24 22:44:01 +08",
+          "GitHub #69857"
+        ],
+        "abstract": [
+          "FAR arms eligible KV sends at the final prefill step and uses a CUDA event to enforce data readiness. Completion remains gated by scheduler-side commit or cancellation, enabling earlier push transfers without premature block release.",
+          "KV 已经写完但调度状态尚未推进，会让 PD 交接多等一个计算步。FAR 把‘可以开始写’与‘可以报告完成、释放’拆成两个时刻。"
+        ],
+        "technical": [
+          "PP 或异步调度下，生产者通知可能等到下一步，KV 发送启动时间与实际前向完成脱节。",
+          "末块登记发送，事件等待保证数据就绪，调度提交前延迟完成信号；仅武装的请求被否决抢占。",
+          "Prefill 最后一步 → CUDA 事件 → Mooncake/NIXL push → 调度 commit 后报告完成。",
+          "在提前发送、块生命周期与 MultiConnector 记账之间定义明确顺序。",
+          "跨节点 H200 上有 Mooncake 与 NIXL Push 多个 ABBA 组；PR 报告其 greedy 输出逐位一致且排空无 KV 残留，本文仅引用上述 NIXL 16K 同组指标。"
+        ],
+        "editorial": [
+          "如果 profiler 显示 P 完成后网络仍闲，先量化 ready 信令到 RDMA 提交的排队，再考虑通信内核。",
+          "证据为项目 PR 自测；结果受到达率、切分、网络与 eligible 比例影响。",
+          "复现时额外记录取消、抢占、prefix reset 和缓冲回收，用端到端 TTFT 验证收益。"
+        ]
+      },
+      "related": [
+        {
+          "title": "DistServe",
+          "url": "https://arxiv.org/abs/2401.09670",
+          "note": "定义 PD 解耦；FAR 进一步优化阶段间的可发时机。"
+        },
+        {
+          "title": "Mooncake",
+          "url": "https://github.com/kvcache-ai/Mooncake",
+          "note": "提供高性能数据面；FAR 处理框架调度与传输边界。"
+        },
+        {
+          "title": "NIXL",
+          "url": "https://github.com/ai-dynamo/nixl",
+          "note": "底层传输能力；改动在 vLLM Push connector 与完成协议。"
+        }
+      ]
+    },
+    {
+      "id": "chiplet-serving",
+      "stableId": "arxiv:2612.39729v1",
+      "part": 1,
+      "shortName": "Chiplet-aware Serving",
+      "title": "按物理小芯片布局做 PD 分离：让传输少抢计算与 I/O",
+      "originalTitle": "Characterizing and Optimizing LLM Serving on Chiplet GPUs",
+      "tags": [
+        "Chiplet",
+        "PD 分离",
+        "通信重叠"
+      ],
+      "score": [
+        23,
+        18,
+        15,
+        15,
+        8,
+        5,
+        5
+      ],
+      "highlight": "8×MI300X，Qwen3-30B、16K 提示、并发 8：吞吐相对未修改 PD 提升 2.11×。",
+      "method": "分别优化 Push/DMA 传输、执行队列与同步，再按实际 I/O 链路和 die 局部资源做放置隔离。",
+      "result": "8×MI300X、Qwen3-30B、16K、并发 8：77.2k tok/s 对 36.6k（未修改 PD）及 15.2k（共置 DP4+EP4）；同配置的 p95 TPOT 为 7.45 ms，共置为 121.5 ms。更大模型主要改善尾延迟，吞吐基本持平。",
+      "why": "逻辑 GPU 和逻辑 stream 不能解释物理资源争用，按 die 诊断往往比只看整卡忙碌率更有效。",
+      "limit": "主要是单节点 MI300X；具体偶奇链路、队列与分区机制不直接适用于别的架构；作者代码未核实。",
+      "links": [
+        {
+          "label": "论文",
+          "url": "https://arxiv.org/abs/2612.39729"
+        },
+        {
+          "label": "PDF",
+          "url": "https://arxiv.org/pdf/2612.39729"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "Chihan Cui、Yang Zhou、Ming Liu",
+          "威斯康星大学麦迪逊分校、加州大学戴维斯分校",
+          "v1 提交 2026-12-23（UTC 日期）；首次公共列表 2026-12-24",
+          "arXiv cs.DC · v1"
+        ],
+        "abstract": [
+          "The work identifies contention mechanisms hidden by a logical GPU abstraction, then changes transport, scheduling and placement for disaggregated serving on MI300X. Performance is evaluated against both colocated and unmodified disaggregated baselines.",
+          "论文将计算与传输互扰拆成跨 die 同步、I/O 共享、物理链路不对称和隔离不足，并在 vLLM 原型中逐类处理。"
+        ],
+        "technical": [
+          "逻辑上隔离的计算与传输可能落在同一物理 I/O die 或调度域。",
+          "按传输方向和物理链路选 DMA/Push，调节队列并发、聚合事件并选择拓扑感知放置。",
+          "vLLM PD 编排 → die 感知传输与执行策略 → MI300X 的 XCD/IOD 与互联。",
+          "用分层微基准将系统异常定位到硬件拓扑，再用原型消融每项措施。",
+          "8×MI300X、四模型 30B–671B；受控并发与输入长度扫描，比较共置、标准 PD 和逐步叠加优化。"
+        ],
+        "editorial": [
+          "有价值的是可迁移的排查顺序，而不是固定的芯片映射。",
+          "论文实证不等于在 Blackwell、跨节点或所有模型上复现；未核实独立实现。",
+          "将 2.11× 与 5.08× 分开引用，前者相对未优化 PD，后者相对共置。"
+        ]
+      },
+      "related": [
+        {
+          "title": "DistServe",
+          "url": "https://arxiv.org/abs/2401.09670",
+          "note": "共同做 PD 分离；本工作优化单机 chiplet 资源放置。"
+        },
+        {
+          "title": "Splitwise",
+          "url": "https://arxiv.org/abs/2311.18677",
+          "note": "从阶段资源需求出发进行分离；这里下钻至封装内物理异构。"
+        },
+        {
+          "title": "vLLM",
+          "url": "https://github.com/vllm-project/vllm",
+          "note": "同一服务框架为基底；新增物理链路、队列、隔离策略。"
+        }
+      ]
+    },
+    {
+      "id": "sluicekv",
+      "stableId": "arxiv:2612.39579v1",
+      "part": 1,
+      "shortName": "SluiceKV",
+      "title": "SluiceKV：用页生命周期区分无效读盘与提前淘汰",
+      "originalTitle": "SluiceKV: Coordinating KV Cache I/O and GPU Admission in LLM Serving",
+      "tags": [
+        "分层 KV",
+        "SSD I/O",
+        "准入"
+      ],
+      "score": [
+        22,
+        17,
+        15,
+        14,
+        8,
+        5,
+        5
+      ],
+      "highlight": "SATA SSD 的 8B 回放中，首 token 达标率从 91.46% 到 94.38%，但请求内最大 token 间隔的 P95 上升。",
+      "method": "记录 KV 页从提交读取、到达 DRAM 到首次使用的多个阶段；根据浪费来源调节准入或跨 TP rank 提前结束读，日志只认为所有 rank 都确认的共同前缀可用。",
+      "result": "4×A100 80GB PCIe 节点，Llama 3.1 8B（TP1），Mooncake 的 8 个留出回放块、2 req/s、SATA SSD，同 SLRU/原生 WT 对照：TTFT 达标率 91.46→94.38%，物理读量 −37.4%；请求内最长 ITL 的 p95 1049.0→1315.5 ms。",
+      "why": "缓存命中不能证明存储读进入了真正的计算关键路径，区分浪费类型后才知道该取消读还是调整执行次序。",
+      "limit": "该配置下简单重算或选择性策略可得到更高达标率；真实 NVMe、共享存储的结论不能外推。未核实官方代码。",
+      "links": [
+        {
+          "label": "论文",
+          "url": "https://arxiv.org/abs/2612.39579"
+        },
+        {
+          "label": "PDF",
+          "url": "https://arxiv.org/pdf/2612.39579"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "Zhuofan Zhao、Yang Xu、Hongli Xu、Yonghai Gong",
+          "中国科学技术大学（含苏州高等研究院）",
+          "v1 提交 2026-12-23（UTC 日期）；首次公共列表 2026-12-24",
+          "arXiv cs.DC · v1"
+        ],
+        "abstract": [
+          "SluiceKV tracks whether prefetched pages are discarded during transfer or evicted before consumption. It coordinates partial-reload cancellation, write chunking and admission decisions with time-to-first-token targets.",
+          "把‘读了没用上’拆成两种可操作故障，再分别选择停止慢读或让即将被淘汰的数据优先使用。"
+        ],
+        "technical": [
+          "SSD 回载可能不如重算；DRAM 已到达的页也可能在使用前失效。",
+          "跟踪页生命周期，在时延约束触发时按 rank 协调取消、保留共同前缀；将后台写拆块让读插入。",
+          "分层 KV → 生命周期账本 → 读取控制／写入分块／GPU 准入。",
+          "同一账本区分两个旧指标混合的损失，并启用条件化策略。",
+          "A100 + SATA 回放，8B 主组；另有 14B、32B 和受控带宽配置，不混用结果。"
+        ],
+        "editorial": [
+          "值得读取反例：更少的读盘并不代表更少总 I/O 或更低尾部。",
+          "慢 SATA 不是现代部署的默认存储形态；此处写入量增加，运行时间口径要包含 I/O drain。",
+          "和 12-23 的 Sluice 是不同项目：前者是磁盘路径、后者是主机 NUMA。"
+        ]
+      },
+      "related": [
+        {
+          "title": "SGLang",
+          "url": "https://github.com/sgl-project/sglang",
+          "note": "原生 HiCache 写透作对照；SluiceKV 补上生命周期账本和主动停读。"
+        },
+        {
+          "title": "Mooncake",
+          "url": "https://github.com/kvcache-ai/Mooncake",
+          "note": "提供回放分布和相关分层系统背景；本项考察磁盘回载及 GPU 准入的耦合。"
+        },
+        {
+          "title": "Sluice",
+          "url": "https://arxiv.org/abs/2612.36934",
+          "note": "同为 KV 回载；Sluice 分配双路主机内存和链路，SluiceKV 判断读盘是否值得。"
+        }
+      ]
+    },
+    {
+      "id": "inkling-mega-moe",
+      "stableId": "github:vllm-project/vllm@d95444f7220a250ee78872e4a5327c704fcc0e20",
+      "part": 1,
+      "shortName": "Inkling-2 Mega MoE",
+      "title": "vLLM：为 Hopper 上的 Inkling-2 增加融合 NVFP4 专家路径",
+      "originalTitle": "Inkling2: NVFP4 experts on SM90 DeepGEMM Mega MoE",
+      "tags": [
+        "Hopper",
+        "MoE",
+        "NVFP4"
+      ],
+      "score": [
+        20,
+        17,
+        13,
+        14,
+        9,
+        10,
+        5
+      ],
+      "highlight": "旧测试版本的 AgentX c=32：Mini 在单 H200 的输出吞吐 228.68→275.81 tok/s；Small 在 8×H200 TP8 约 1.04×。",
+      "method": "对支持层将 token 对齐、两次投影、激活、combine 融入 DeepGEMM；NVFP4 权重在寄存器解码成 BF16，路由与 TP 布局保持原样。",
+      "result": "PR 原型 AgentX c=32：Mini/单 H200/TP1 相对 Humming 228.68→275.81 tok/s、ITL p50 24.03→18.57 ms；Small/8×H200/TP8 1220.32→1263.34 tok/s，同档 ITL 7.83→6.39 ms。",
+      "why": "在不引入 DP 间 token 路由时评估融合收益，便于区分 kernel 和专家放置引起的改善。",
+      "limit": "默认仍为 Humming；Mini 的 MXFP8 层不走此路径；官方说明合并 pin 未复跑服务与 GSM8K，且高并发取消率显著。",
+      "links": [
+        {
+          "label": "官方 PR",
+          "url": "https://github.com/vllm-project/vllm/pull/69767"
+        },
+        {
+          "label": "已合并代码",
+          "url": "https://github.com/vllm-project/vllm/commit/d95444f7220a250ee78872e4a5327c704fcc0e20"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "simon-veitner-redhat 与 vLLM 贡献者（见 PR）",
+          "vLLM／DeepGEMM 社区",
+          "main 合并：2026-12-24 23:02:42 +08",
+          "GitHub #69767"
+        ],
+        "abstract": [
+          "The opt-in backend fuses the NVFP4-expert execution path for Inkling-2 on SM90 while preserving its routing and placement. Quantized weights are decoded to BF16 in registers rather than using a native FP4 tensor-core path.",
+          "将热点由两次独立专家 GEMM 和多个周边 kernel 合并为单次融合执行，但不改变模型的专家分配。"
+        ],
+        "technical": [
+          "小批量时专家执行存在 launch、中间状态与对齐开销；Hopper 没有原生 FP4 Tensor Core。",
+          "DeepGEMM 寄存器解码，在一个 launch 放入两投影与非线性，匹配热身形状和 reload 地址。",
+          "Inkling 路由 → Mega MoE fused backend → TP 组现有归约；Mini 部分层走 Humming。",
+          "新增 Hopper 上原格式权重的融合路径和框架支持，并非原生 FP4 指令。",
+          "PR 对照使用同一旧 checkout，各 backend 一次 7 档 AgentX sweep；最终 pin 未复跑。"
+        ],
+        "editorial": [
+          "单卡至单机可快速筛是否应以融合减少 launch。",
+          "高并发取消率影响输出口径；跨副本 EP 是不同部署变量。",
+          "先在同 pin、相同模型与工作量上复查计数和参考输出，再测 SLO goodput。"
+        ]
+      },
+      "related": [
+        {
+          "title": "DeepGEMM #69",
+          "url": "https://github.com/vllm-project/DeepGEMM/pull/69",
+          "note": "提供 fused MoE kernel；本次补齐 vLLM 模型与后端接线。"
+        },
+        {
+          "title": "Humming",
+          "url": "https://github.com/inclusionAI/Humming",
+          "note": "原默认后端；此改动将其分离阶段合并，保留默认回退。"
+        },
+        {
+          "title": "TensorBridge",
+          "url": "https://arxiv.org/abs/2612.39491",
+          "note": "一类跨代 NVFP4 执行思路；TensorBridge 构造 FP8 WGMMA 输入，此 PR 解码 BF16 并融合 MoE。"
+        }
+      ]
+    },
+    {
+      "id": "async-rl-balance",
+      "stableId": "arxiv:2612.39594v1",
+      "part": 2,
+      "shortName": "异步 RL 节点配比",
+      "title": "异步 RL：先平衡训练与采样节点，再设陈旧度上限",
+      "originalTitle": "Asynchronous RL Done Right: Balance the Nodes Before Bounding Staleness",
+      "tags": [
+        "RL Infra",
+        "Async RL",
+        "Policy lag"
+      ],
+      "score": [
+        24,
+        20,
+        15,
+        15,
+        10,
+        6,
+        5
+      ],
+      "highlight": "8 节点 × 4 GB300 的 Qwen3-4B 数学 RL，训练:采样 1:7→2:6，稳态更新吞吐约 2.15×（对指定上限取平均）。",
+      "method": "对 trainer 消耗、rollout 供给、在途样本与缓冲占用建模，先找性能配平点，再设版本滞后上限并监测实际训练样本。",
+      "result": "Qwen3-4B、8×4 GB300、样本级损失，1:7→2:6，Wmax∈{12,16,28} 平均稳态更新吞吐 2.15×；2:6 在 Wmax≥4 的实际陈旧度 2.8–3.2。整组推理 RL 的 300 步墙钟为训练受限基线的 1/1.70–1/2.11，达到目标 AIME 精度为 1/1.47–1/2.24。",
+      "why": "才有了一个能解释‘吞吐一样、陈旧度差十倍’的工程模型。硬设上限不能解决训练端慢，过紧还会浪费已完成 rollout。",
+      "limit": "59 次推理 RL 的崩溃阈值是观察值；16×4 GB200 的 60 步 Agentic RL 不测下游质量。未核实该论文专用代码，链接仅为已公开框架。",
+      "links": [
+        {
+          "label": "论文",
+          "url": "https://arxiv.org/abs/2612.39594"
+        },
+        {
+          "label": "PDF",
+          "url": "https://arxiv.org/pdf/2612.39594"
+        },
+        {
+          "label": "实验框架：NeMo RL",
+          "url": "https://github.com/NVIDIA-NeMo/RL"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "Kazuki Fujii、Hayate Iso、Yueying Li、Pavani Majety、Pantea Zardoshti、Zichao Yue、Shreya Gupta、Rahul Raman、Akash Mehra、Parth Mannan、Terry Kong、Jon Barker、Vitaly Kurin、Jorge Albericio Latorre、Preyesh Dalmia、Jonathan Raiman、Saurabh Mishra、Ashwath Aithal、Mohammad Shoeybi、Bita Darvish Rouhani",
+          "NVIDIA 技术报告；完整作者单位未核实",
+          "v1 提交 2026-12-23（UTC 日期）；首次公共列表 2026-12-24",
+          "arXiv cs.LG／cs.DC · v1"
+        ],
+        "abstract": [
+          "The report models how train-to-rollout allocation changes the bottleneck and the age of samples consumed by the learner. A controlled sweep separates compute balance, staleness bounds and learning stability in reasoning and agentic workloads.",
+          "分离训练与采样之后，陈旧度实际由流量匹配决定。作者以排队关系和原始训练曲线解释该如何分配节点、怎样识别训练不稳。"
+        ],
+        "technical": [
+          "只知道最大允许版本差，并不知道 learner 真正吃到的轨迹有多旧，也不知道瓶颈在训练还是生成。",
+          "固定集群预算扫节点比例与 Wmax；从 first-prefill 版本计量轨迹年龄，结合在途并发、缓冲队列和概率差诊断。",
+          "Megatron trainer ↔ 异步 rollout buffer ↔ SGLang/vLLM inference；周期权重广播形成版本轴。",
+          "给出稳态排队关系并用多组试验拆分采样损耗、收敛风险与更新速度。",
+          "59 次 reasoning RL（Qwen3-4B 和 Qwen3-30B-A3B，32 GB300 GPU）；另测 Nemotron-3.5-Lightning-30B-A3B、64 GB200 GPU 上 60 步多轮系统表现，不报告下游质量。"
+        ],
+        "editorial": [
+          "在同一吞吐点附近，优先比较实际样本年龄、重生成比例和达到目标精度的墙钟。",
+          "训练崩溃不由版本差单独决定；损失聚合、模型、任务和同步实现都会改变容忍度。",
+          "8 卡只可照搬诊断方法，不能照搬节点比、崩溃阈值或绝对增益。"
+        ]
+      },
+      "related": [
+        {
+          "title": "StreamRL",
+          "url": "https://arxiv.org/abs/2504.15930",
+          "note": "提供解耦异步系统；该报告研究配比如何决定实际陈旧度和学习结果。"
+        },
+        {
+          "title": "Miles",
+          "url": "https://arxiv.org/abs/2609.08368",
+          "note": "推理 RL 实验基础，报告额外记录 first-prefill 版本并系统扫描资源配置。"
+        },
+        {
+          "title": "NeMo RL",
+          "url": "https://github.com/NVIDIA-NeMo/RL",
+          "note": "Agentic RL 实验底层；此工作对比节点配比而不是推出新训练框架。"
+        }
+      ]
+    },
+    {
+      "id": "megatron-diffusiongemma",
+      "stableId": "github:NVIDIA/Megatron-LM@f1cd7f6b7405354b9315dc9edf1d93a4bcc010d8",
+      "part": 2,
+      "shortName": "Megatron DiffusionGemma",
+      "title": "Megatron-LM 接入 DiffusionGemma 的块扩散 SFT 训练步",
+      "originalTitle": "Train DiffusionGemma with MLM's training loop",
+      "tags": [
+        "SFT",
+        "块扩散",
+        "可重复重跑"
+      ],
+      "score": [
+        19,
+        16,
+        13,
+        14,
+        10,
+        10,
+        5
+      ],
+      "highlight": "2 个 GB200 节点、EP8、26B 合成数据各跑 40 步；启用自条件的额外前向增约 29% 的单步时间。",
+      "method": "从 Bridge 移植去噪目标、数据及训练入口；以 seed、step、microbatch、DP rank 键控加噪，使恢复或原地重跑复现同一扰动。",
+      "result": "PR：2 个 GB200 节点、EP8、26B 随机初始化，2048/8192-token 提示、合成数据，每组 40 步 loss 有限。自条件概率 0.5 的 detached forward 两种长度均增加约 29% 步耗时；不代表训练质量。",
+      "why": "新意是把块扩散目标安全接入 Megatron 主循环，兼顾随机扰动重放与 MoE collective 次序。",
+      "limit": "微批大小限定 1；当前证据是短合成试验；PR 提到开启 overlap_grad_reduce 的特定单测仍失败。",
+      "links": [
+        {
+          "label": "官方 PR",
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10321"
+        },
+        {
+          "label": "已合并代码",
+          "url": "https://github.com/NVIDIA/Megatron-LM/commit/f1cd7f6b7405354b9315dc9edf1d93a4bcc010d8"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "nvegesna-netizen 与 Megatron-LM 贡献者（见 PR）",
+          "NVIDIA Megatron-LM 开源项目",
+          "main 合并：2026-12-24 19:14:42 +08",
+          "GitHub #10321"
+        ],
+        "abstract": [
+          "This port adds block-diffusion SFT to Megatron-LM by integrating the denoising objective, forward step, data provider and recipe. It keys noise for deterministic step replay and keeps forward counts aligned across expert-parallel ranks.",
+          "项目先前已有模型和转换，如今补上可训练入口：每个样本独立选择是否用自条件，但各 rank 保持相同前向次数。"
+        ],
+        "technical": [
+          "模型可加载并不代表能在主训练循环中正确计算扩散目标、重跑或完成分布式通信。",
+          "移植目标后用键控 RNG 分配噪声；训练循环管理 loss sum、分母和统计。",
+          "JSONL/合成样本 → clean/noised canvas → detached 条件前向 → 去噪训练前向 → Megatron loss callback。",
+          "补齐训练入口、度量和断点／原地重跑可重复性的工程边界，未新发明扩散目标。",
+          "在两节点上做 EP8 的短合成对照；前向开销和功能性与训练精度不同。"
+        ],
+        "editorial": [
+          "可复用的对照是关闭/开启自条件后量化每步成本，并把通信次序一致性单独测试。",
+          "未给生产数据、最终质量或长跑收敛；已知重叠梯度归约检查存在缺口。",
+          "如移植到小规模组，首先验证断点恢复后同样的随机抽样和 collective 顺序。"
+        ]
+      },
+      "related": [
+        {
+          "title": "Megatron Bridge",
+          "url": "https://github.com/NVIDIA-NeMo/Megatron-Bridge",
+          "note": "扩散目标来源；本 PR 迁入 Megatron-LM 的预训练 API。"
+        },
+        {
+          "title": "Megatron #10173",
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10173",
+          "note": "既有模型支持；本次充实训练步和数据。"
+        },
+        {
+          "title": "Basil 1B",
+          "url": "https://arxiv.org/abs/2612.37545",
+          "note": "独立块扩散训练实例；此处仅是 DiffusionGemma 框架接线。"
+        }
+      ]
+    }
+  ],
+  "labSignals": [
+    {
+      "id": "async-rl-balance",
+      "title": "NVIDIA · 异步 RL 的节点配比与实际样本年龄",
+      "note": "NVIDIA 主报告已计 PART II；Megatron 的块扩散 SFT 接入也在该部分展示，实验室信号不重计。"
+    }
+  ],
+  "topics": [
+    {
+      "id": "vllm-far",
+      "label": "vLLM FAR"
+    },
+    {
+      "id": "chiplet-serving",
+      "label": "Chiplet-aware Serving"
+    },
+    {
+      "id": "sluicekv",
+      "label": "SluiceKV"
+    },
+    {
+      "id": "inkling-mega-moe",
+      "label": "Inkling-2 Mega MoE"
+    },
+    {
+      "id": "async-rl-balance",
+      "label": "异步 RL 节点配比"
+    },
+    {
+      "id": "megatron-diffusiongemma",
+      "label": "Megatron DiffusionGemma"
+    }
+  ],
+  "archive": [
+    {
+      "date": "2026-12-17",
+      "title": "12.17"
+    },
+    {
+      "date": "2026-12-18",
+      "title": "12.18"
+    },
+    {
+      "date": "2026-12-19",
+      "title": "12.19"
+    },
+    {
+      "date": "2026-12-20",
+      "title": "12.20"
+    },
+    {
+      "date": "2026-12-21",
+      "title": "12.21"
+    },
+    {
+      "date": "2026-12-22",
+      "title": "12.22"
+    },
+    {
+      "date": "2026-12-23",
+      "title": "12.23"
+    }
+  ],
+  "trends": [
+    {
+      "title": "当日 · KV 数据已就绪，服务仍可能在等调度",
+      "note": "FAR 用计算完成事件启动传输；SluiceKV 区分到达与首次使用；芯片研究把控制面进一步下钻到 die 队列。三者的指标不能相加。",
+      "links": [
+        {
+          "label": "FAR",
+          "url": "https://github.com/vllm-project/vllm/pull/69857"
+        },
+        {
+          "label": "SluiceKV",
+          "url": "https://arxiv.org/abs/2612.39579"
+        },
+        {
+          "label": "Chiplet",
+          "url": "https://arxiv.org/abs/2612.39729"
+        }
+      ]
+    },
+    {
+      "title": "近 7 日 · RL 的采样供给与优化质量分开量",
+      "note": "FocalRL 对照局部反馈的质量与墙钟；节点配比研究量化缓冲年龄与训练吞吐；共享 KV 池 PR 尚无端到端收益。",
+      "links": [
+        {
+          "label": "FocalRL",
+          "url": "https://arxiv.org/abs/2612.37570"
+        },
+        {
+          "label": "异步 RL 节点配比",
+          "url": "https://arxiv.org/abs/2612.39594"
+        },
+        {
+          "label": "verl 共享池",
+          "url": "https://github.com/verl-project/verl/pull/8645"
+        }
+      ]
+    }
+  ],
+  "inclusionBasis": "北京时间 12-24 00:00–23:59；论文按 arXiv 12-24 首次公共列表筛选，提交日单列；官方代码按 main PR 实际 merged_at 转换 +08。",
+  "deduplication": "对照 GitHub main 的日报/周报、历史正文稳定 ID 搜索及固定 Notion 折叠项。已收录工作未验证重大更改不重收；实验室交叉信号仅引用已有正文。",
+  "audit": "主动查 arXiv cs.DC、cs.LG、cs.AI、cs.CL 当期列表及 RL 算法、长程交互、训练/采样工程三线；GitHub 核心提交抽检含 vLLM、SGLang、TensorRT-LLM、FlashInfer、LMCache、Mooncake、DistServe、DeepSpeed、Triton、NCCL、NVSHMEM、Megatron-LM、TorchTitan、PyTorch、NeMo、Transformer Engine、verl、OpenRLHF、TRL。高活跃仓库抽样不是穷尽，部分项目和实验室官方入口未独立核实。TensorBridge 已有 11 月会议记录，未核实代码在本窗首次公开，不当作新作；DEX 是旧 ID 的交叉列表；LMSysDojo replacement 未核实足以重收的新增。其他候选含短提示 KV 压测、RampMeter、SGLang FP4 KV 融合、FlashInfer GDN、verl 权重加载及 DESA；本期优先证据链和主题多样性，不将这些候选计为已入选。"
+}
