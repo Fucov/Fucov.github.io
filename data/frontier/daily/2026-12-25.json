@@ -1,0 +1,570 @@
+{
+  "kind": "daily",
+  "date": "2026-12-25",
+  "generatedAt": "2026-12-25T18:06:14Z",
+  "previousDate": "2026-12-24",
+  "lead": "长上下文的关键不只是少读 KV，还要提前读；后训练则有两条新路径：约束混合奖励的更新方向，以及避免物化全词表 logits。",
+  "highlights": [
+    "psa",
+    "gaipo",
+    "ds-stream-scores"
+  ],
+  "items": [
+    {
+      "id": "psa",
+      "stableId": "arxiv:2612.40067v1",
+      "part": 1,
+      "shortName": "PSA",
+      "title": "在查询出现之前，先给长上下文预取 KV",
+      "originalTitle": "Keys Before Queries: Predicting Key Importance for Long-Context LLM Inference",
+      "tags": [
+        "稀疏注意力",
+        "主机 KV",
+        "长上下文"
+      ],
+      "score": [
+        23,
+        18,
+        14,
+        14,
+        8,
+        6,
+        5
+      ],
+      "highlight": "把选键从注意力关键路径移到前一层。",
+      "method": "小预测器根据上一层的注意力分数预测下一层要读的键，在前一层计算时发起主机到 GPU 的预取。",
+      "result": "论文表 6：单 H100、Gemma 4 31B、32K 上下文，主机 KV 的 PSA 峰值 376 tok/s（并发 16），对照 GPU 内稠密 KV 235 tok/s（并发 9）；同为 GPU 内 KV 时 PSA 为 267 tok/s。",
+      "why": "大部分吞吐收益来自可承载更多并发，不是单请求解码快了 1.6 倍。",
+      "limit": "取数估计有误差；不能将 Gemma 单卡峰值外推到不同互联、请求分布或端到端延迟。专用代码未核实。",
+      "links": [
+        {
+          "label": "论文",
+          "url": "https://arxiv.org/abs/2612.40067v1"
+        },
+        {
+          "label": "PDF",
+          "url": "https://arxiv.org/pdf/2612.40067v1"
+        },
+        {
+          "label": "全文",
+          "url": "https://arxiv.org/html/2612.40067v1"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "Mitchell Fream、Sun A Cho、Nathan Beckmann、Brandon Lucia",
+          "Carnegie Mellon University",
+          "arXiv 12-23 UTC 提交；12-25 名义新列表，按名单与公告日程判断为北京 12-25 批次",
+          "arXiv 预印本 v1"
+        ],
+        "abstract": [
+          "Small predictors use earlier attention scores to anticipate the keys needed by later layers. Fetching a subset from host memory ahead of the query can overlap transfer with GPU work; the paper tests the throughput and quality trade-off without updating the base model.",
+          "作者把注意力选键提前了一层，在当前 GPU 计算期间预取未来需要的主机 KV。不同基线拆开看，单卡吞吐改善主要来自更大并发，任务分数则要另行检查。"
+        ],
+        "technical": [
+          "按当前查询做动态选键会把索引与拷贝串在下一层注意力之前。",
+          "在 16K 窗口训练小预测器；将预测候选与时间复用候选合并，可进一步精排。",
+          "主模型冻结；主机持有完整 KV，GPU 保留近期与预测选中的页，前一注意力层与下一层数据搬运重叠。",
+          "用跨层信号预测稀疏访问，不等当前查询；不是永久驱逐历史页。",
+          "表 6 为单卡吞吐扫描；稀疏对照全注意力层读取 12.5% 上下文；论文另以 RULER/HELMET 检查质量，并在 32K–128K 测试预测器外推。"
+        ],
+        "editorial": [
+          "适合判断显存是否比 PCIe 拷贝更限制作业并发。",
+          "单卡与吞吐峰值并不保证 p99、跨节点伸缩或省成本；预测同时受模型结构和数据分布影响。",
+          "先复现同等并发下的 tok/s 与 P99，再比较各方案各自的最大承载量。"
+        ]
+      },
+      "related": [
+        {
+          "title": "Quest",
+          "url": "https://arxiv.org/abs/2406.10774",
+          "note": "同为读取少量历史页；Quest 等待当前查询，PSA 用前层信号提前发起搬运。"
+        },
+        {
+          "title": "H2O",
+          "url": "https://arxiv.org/abs/2306.14048",
+          "note": "都利用注意力集中；H2O 淘汰历史 KV，PSA 保留主机副本并改变取数时机。"
+        },
+        {
+          "title": "DeepSeek V3.2",
+          "url": "https://github.com/deepseek-ai/DeepSeek-V3.2",
+          "note": "都用学习式索引；DSA 在当前层查询上找历史位置，PSA 的新增量是预取重叠。"
+        }
+      ]
+    },
+    {
+      "id": "trt-previous-turn",
+      "stableId": "github:NVIDIA/TensorRT-LLM#24091",
+      "part": 1,
+      "shortName": "上轮时长排队",
+      "title": "TensorRT-LLM 用上轮耗时替下一轮排队",
+      "originalTitle": "Shortest-Previous-Turn Queue Order for the Disaggregated Router",
+      "tags": [
+        "PD 分离",
+        "路由调度",
+        "多轮服务"
+      ],
+      "score": [
+        19,
+        17,
+        10,
+        14,
+        8,
+        9,
+        5
+      ],
+      "highlight": "让短工具调用轮少受长生成请求排队拖累。",
+      "method": "可选路由策略用会话上一轮占用生成席位的时长作为下一轮估计；无估计和等待过久的请求有保序机制。",
+      "result": "公开实现覆盖席位排序、等待老化、无历史保序与流式完成判定；PR 声称 agentic 负载尾延迟改善，但未披露完整硬件和负载，本文不引用百分比。",
+      "why": "从服务端观测估计成本，无需为每次请求调用额外预测器。",
+      "limit": "首轮没有估计，任务突然切换会失准；默认策略不变；不能同时启用输出长度预测。",
+      "links": [
+        {
+          "label": "官方代码 PR",
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/pull/24091"
+        },
+        {
+          "label": "合并提交",
+          "url": "https://github.com/NVIDIA/TensorRT-LLM/commit/f6266e2287b2bde6255271c5d0bd2d3f2b2f2eef"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "brb-nv（公开提交账号）",
+          "NVIDIA TensorRT-LLM 项目",
+          "12-25 12:07:38 北京时间（merged_at）",
+          "GitHub main 核心代码；不是发行版"
+        ],
+        "abstract": [
+          "The disaggregated generation router can use the previous completed turn's seat occupancy as a queueing hint. Unknown sizes retain arrival-order protection and aging prevents old requests from being indefinitely overtaken.",
+          "生成池以会话上一轮占用时长估计新请求服务时间。新会话仍受先来顺序保护，久等请求优先；错误和未完成的请求不会盲目更新历史。"
+        ],
+        "technical": [
+          "长轮先进入生成池会延迟同一负载里的短轮。",
+          "可选 shortest_previous_turn 根据会话 ID 查上轮耗时，兼顾老化与到达顺序。",
+          "座位池记录最近会话；路由器在完成路径通知结果；上下文路由不用该策略。",
+          "用实测服务时间而非静态提示长度估算轮成本，配套区分不同 SSE 的终止语义。",
+          "PR 给出 CPU 队列、配置和流式语义测试，以及未充分披露环境的对照描述；不据此承诺生产 SLO。"
+        ],
+        "editorial": [
+          "降低短轮被长轮阻塞的风险，适合有历史且回合模式稳定的负载。",
+          "多租户公平性、高方差使用模式和端到端 deadline 尚待测量。",
+          "上线试验应分首轮/续轮，分开看 TTFT、E2E 与吞吐。"
+        ]
+      },
+      "related": [
+        {
+          "title": "Sarathi-Serve",
+          "url": "https://arxiv.org/abs/2403.02310",
+          "note": "都关注排队与延迟；Sarathi 切分 prefill 并组批，这里重排解码池的等待请求。"
+        },
+        {
+          "title": "DistServe",
+          "url": "https://arxiv.org/abs/2401.09670",
+          "note": "同在 PD 分离场景；DistServe 优化资源放置，这里增加生成席位的会话内估计。"
+        },
+        {
+          "title": "SGLang Prefill-Decode Disaggregation",
+          "url": "https://docs.sglang.io/advanced_features/pd_disaggregation.html",
+          "note": "共同拆分预填充和解码；本变更不改变 KV 传输路径，而改变池内席位授予顺序。"
+        }
+      ]
+    },
+    {
+      "id": "sglang-egm",
+      "stableId": "github:sgl-project/sglang#60127",
+      "part": 1,
+      "shortName": "独立 EGM KV 服务",
+      "title": "SGLang 把 Grace 主机内存变成独立 KV 缓存服务",
+      "originalTitle": "Standalone EGM KV Store and KV Peer Read Extensions",
+      "tags": [
+        "KV 缓存",
+        "GPU 通信",
+        "Grace Blackwell"
+      ],
+      "score": [
+        21,
+        17,
+        11,
+        14,
+        8,
+        9,
+        5
+      ],
+      "highlight": "令 KV 缓存寿命不必绑定单个引擎进程。",
+      "method": "独立 EGM 服务分配 Grace NUMA 内存并导出 FABRIC 句柄；master 管理前缀索引和租约，GPU 直接读写。",
+      "result": "PR 作者报告 GB300 容器上双 GPU 验证 HBM/FABRIC 与 Grace EGM 的 KV 页读写按位一致；未报告端到端吞吐。",
+      "why": "KV 层能够独立管理，且同一 NVLink 域内可复用主机内存，不必把该路径走成 NIC RDMA。",
+      "limit": "仅能从验证外推到相同拓扑与测试条件；集成 linker、恢复速度和跨域收益未在本 PR 证实。",
+      "links": [
+        {
+          "label": "官方代码 PR",
+          "url": "https://github.com/sgl-project/sglang/pull/60127"
+        },
+        {
+          "label": "合并提交",
+          "url": "https://github.com/sgl-project/sglang/commit/8369b0eca4a24e4a9b08708831a3ca2fd784a94f"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "zhengd-nv（公开提交账号）",
+          "SGLang / NVIDIA 贡献",
+          "12-25 14:11:17 北京时间（merged_at）",
+          "GitHub main 核心代码；不是发行版"
+        ],
+        "abstract": [
+          "A standalone service allocates Grace host-memory slabs and exports fabric handles to GPU clients. The update adds writable peer pages and metadata/lease coordination, validating transfers rather than production throughput.",
+          "该改动新增独立的 EGM 存储进程和负责索引、逐出及租约的 master。客户端通过可写 FABRIC 句柄读写缓存页，作者在双 GPU 环境验证了搬运正确性。"
+        ],
+        "technical": [
+          "引擎内缓存与进程、分配器绑定，重启或多引擎共享较困难。",
+          "在 host NUMA 分配 slab；扩展 peer 导入、scatter、事件查询和多流搬运。",
+          "master 处理前缀/租约/LRU，store 导出句柄，GPU 客户端沿 NVLink C2C/FABRIC 访问。",
+          "在既有只读 peer 设施之上加入可写页和进程外 EGM 层。",
+          "双 GPU 回环、CPU mock 和 master/store 单测；PR 未给生产 SLO。"
+        ],
+        "editorial": [
+          "提供不靠普通 RDMA 访问的 supernode 缓存层候选。",
+          "拓扑、句柄权限和后续连接器均影响部署；平台外的适用性未知。",
+          "实际比较时应拆开冷启动、引擎重启后的命中率与稳态带宽。"
+        ]
+      },
+      "related": [
+        {
+          "title": "SGLang #49474",
+          "url": "https://github.com/sgl-project/sglang/pull/49474",
+          "note": "共享 peer 页读取底座；本次新增可写主机页和独立存储服务。"
+        },
+        {
+          "title": "HiCache",
+          "url": "https://docs.sglang.io/docs/advanced_features/hicache_design",
+          "note": "同为分层 KV；EGM 修改特定硬件的共享缓存后端，而非替代整个层级。"
+        },
+        {
+          "title": "Mooncake",
+          "url": "https://arxiv.org/abs/2407.00079",
+          "note": "同让 KV 资源可共享；该 PR 的重点是单 NVLink 域的 Grace DRAM 和独立租约。"
+        }
+      ]
+    },
+    {
+      "id": "gaipo",
+      "stableId": "arxiv:2612.40728v1",
+      "part": 2,
+      "shortName": "GAIPO",
+      "title": "让验证器决定更新方向，偏好奖励只调幅度",
+      "originalTitle": "Group Advantage-Invariance Policy Optimization",
+      "tags": [
+        "RL 算法",
+        "奖励与验证",
+        "优势估计"
+      ],
+      "score": [
+        20,
+        17,
+        12,
+        14,
+        7,
+        5,
+        5
+      ],
+      "highlight": "直接处理混合奖励让正确轨迹反向更新的问题。",
+      "method": "验证器优势决定符号；偏好分数只改变幅度，按变体对冲突分量置零或有界裁剪。",
+      "result": "作者表 1：GLM-4.5-Air、每题 8 条 rollout、140 步时，GAIPO-Add（Min-Max）指令平均 87.47、偏好胜率 34.0%；同为 140 步的 verifier-only GRPO 为 78.90、9.2%。偏好由 GPT-4.1 对 Gemini 2.5 Pro 输出做 250 对评判；硬件未披露。",
+      "why": "可以先明确哪种奖励有权改变更新方向，再权衡风格和可验证正确性。",
+      "limit": "不消除验证器本身的偏差。对其他变体，作者常比较不同最佳检查点；没有独立采样成本或墙钟提升证据。代码未核实。",
+      "links": [
+        {
+          "label": "论文",
+          "url": "https://arxiv.org/abs/2612.40728v1"
+        },
+        {
+          "label": "PDF",
+          "url": "https://arxiv.org/pdf/2612.40728v1"
+        },
+        {
+          "label": "全文",
+          "url": "https://arxiv.org/html/2612.40728v1"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "Hao Li、Tianliang Lv、Xinran He、Zhengkun Zhang、Gangqiang Hu、Dai Dai、Ju Huo",
+          "未核实",
+          "12-24 10:23:37 UTC 提交；12-25 名义新列表，推定北京 12-25 批次",
+          "arXiv 预印技术报告 v1"
+        ],
+        "abstract": [
+          "GAIPO treats verifier-based credit as the primary signal and constrains the preference adjustment so it cannot reverse that sign. The study compares alternative gates and clipping rules in mixed-reward instruction-following runs.",
+          "混合奖励不只是量纲不一致：当验证优势边际缩小时，连续偏好可能翻转更新方向。作者给出逐轨迹符号门控和软约束，在受控指令遵循实验里检查准确度与风格的折中。"
+        ],
+        "technical": [
+          "等权聚合可能让偏好奖励压倒可验证奖励，即使两个分量分别归一也不能避免。",
+          "组内 min-max 调整偏好分数；硬门控屏蔽冲突，Bounded 变体对冲突量相对验证优势限幅。",
+          "GRPO 式 rollout → 程序验证器与偏好模型 → 符号约束的优势估计 → 策略更新。",
+          "要求约束在批归一后仍成立；对不同奖励强度和并列组单独处理。",
+          "GLM-4.5-Air 与 Qwen3-32B；全局批 256、组大小 8、最多 140 步。结果是质量对比，不是多机效率对比。"
+        ],
+        "editorial": [
+          "适合用于诊断验证成功率上升后，优势方向是否被风格奖励扰动。",
+          "硬门控会丢弃部分梯度；全通过/全失败组需单独定义策略；外部可复现性尚不充分。",
+          "建议企业任务先做 verifier 漏判与偏好裁判交叉审计，再检验等采样 token 下的收益。"
+        ]
+      },
+      "related": [
+        {
+          "title": "GRPO / DeepSeekMath",
+          "url": "https://arxiv.org/abs/2402.03300",
+          "note": "共用组相对优势；GAIPO 在多奖励下增加角色约束。"
+        },
+        {
+          "title": "DAPO",
+          "url": "https://arxiv.org/abs/2503.14476",
+          "note": "都管理 rollout 梯度与组质量；DAPO 主要处理采样与策略优化稳定性，GAIPO 管奖励信号符号冲突。"
+        },
+        {
+          "title": "DeepSeek-R1",
+          "url": "https://arxiv.org/abs/2501.12948",
+          "note": "共用可验证奖励后训练思路；GAIPO 显式约束连续偏好分量，评估指令与 UX 的关系。"
+        }
+      ]
+    },
+    {
+      "id": "ds-stream-scores",
+      "stableId": "github:deepspeedai/DeepSpeed#9117",
+      "part": 2,
+      "shortName": "DeepSpeed 流式打分",
+      "title": "DeepSpeed 不物化整块词表 logits，也能计算训练得分",
+      "originalTitle": "Masked Streamed Log-Probabilities and Entropy with Vocabulary TP",
+      "tags": [
+        "RL Infra",
+        "词表并行",
+        "显存"
+      ],
+      "score": [
+        20,
+        17,
+        13,
+        14,
+        8,
+        9,
+        5
+      ],
+      "highlight": "将训练采样评分真正需要的输出与全词表张量解耦。",
+      "method": "只挑要打分的位置，对词表与 token 分块投影、跨 TP 归一，反向按块重算；直接返回所选 token 的 FP32 log-prob 和可选熵。",
+      "result": "PR 作者报告双 L20 上，CPU 与 CUDA Engine/TP 新套件合计 35 个用例通过，另有对既有算子回归；对照含稠密 oracle，未披露峰值显存或墙钟。",
+      "why": "提示词或工具输出仍留在主干上下文，但不必为这些位置物化词表预测。",
+      "limit": "适用调用方须自己对齐因果位置和掩码；是否提高端到端训练吞吐取决于重算与通信。",
+      "links": [
+        {
+          "label": "官方代码 PR",
+          "url": "https://github.com/deepspeedai/DeepSpeed/pull/9117"
+        },
+        {
+          "label": "合并提交",
+          "url": "https://github.com/deepspeedai/DeepSpeed/commit/52540b1b3f4eac9498fa0cb0fd612a899961ac61"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "jinyouzhi（公开提交账号）",
+          "DeepSpeed 项目",
+          "12-25 10:40:26 北京时间（merged_at）",
+          "GitHub main 核心代码；不是发行版"
+        ],
+        "abstract": [
+          "An opt-in vocabulary-parallel primitive selects score positions before computing the LM head. It streams local tiles, normalizes across tensor-parallel ranks, and recomputes tiles in backward rather than retaining full logits.",
+          "只为需要的 token 位置运行语言模型头，训练评分按局部词表块归一，而不是保留完整 logits；接口同时覆盖 log-prob 和可选熵。"
+        ],
+        "technical": [
+          "后训练损失只消耗部分位置和少数统计量，但密集 logits 可能占用大量中间内存。",
+          "屏蔽不计分位置，流式投影并统一归一；反向重算投影，隐藏梯度只归约一次。",
+          "前置位置选择 → 词表 TP 分片头 → 分块归一与目标分数 → 梯度重算。",
+          "同一原语支持单 token 得分、熵、不均匀或空分片；不自行实现 GRPO。",
+          "2×L20 的新套件与既有 CE 回归，后续 2×H20 审查修复验证；数值/梯度对照为稠密实现，未测吞吐。"
+        ],
+        "editorial": [
+          "减少 RL 损失前的中间张量，有空间做更长序列的工程评估。",
+          "通信和重算可能消耗节省的时间；PR 不能替代真实训练 A/B。",
+          "固定 rollout 预算比较峰值显存、step wall time 与数值等价，避免仅报告用例数。"
+        ]
+      },
+      "related": [
+        {
+          "title": "Megatron Core vocab parallel CE",
+          "url": "https://docs.nvidia.com/megatron-core/developer-guide/latest/api-guide/tensor_parallel.html",
+          "note": "同对词表分片归一；这里从 hidden state 分块投影并返回独立熵和选中得分。"
+        },
+        {
+          "title": "Cut Cross-Entropy",
+          "url": "https://arxiv.org/abs/2411.09009",
+          "note": "同避免整块 logits；重点从训练交叉熵扩展到掩码选位置和选中得分/熵。"
+        },
+        {
+          "title": "DeepSpeed GRPO 工程",
+          "url": "https://github.com/deepspeedai/DeepSpeed/pull/9037",
+          "note": "同属 RL 工程栈；本项是可单独调用的评分原语，不包含完整 rollout/更新训练循环。"
+        }
+      ]
+    },
+    {
+      "id": "verl-external-store",
+      "stableId": "github:verl-project/verl#8828",
+      "part": 2,
+      "shortName": "verl 外置 Mooncake",
+      "title": "verl 的 CUDA rollout 接入外置 Mooncake Store",
+      "originalTitle": "Support Externally Provisioned Mooncake Store on CUDA",
+      "tags": [
+        "RL Infra",
+        "rollout 缓存",
+        "Mooncake"
+      ],
+      "score": [
+        17,
+        16,
+        11,
+        13,
+        8,
+        9,
+        5
+      ],
+      "highlight": "把缓存生命周期和 rollout 进程解耦，并保留策略版本隔离。",
+      "method": "复用已有 vLLM 缓存池，支持节点本地 Store 配置与外部 master；校验 GPU 到 HCA 映射，按策略版本注入 cache salt。",
+      "result": "作者在较早的重基提交上以 A100 做嵌入式 Store 冒烟：同盐 sleep/wake 后 128 个缓存 token，换盐 0，贪心输出相同。该结果不是外置多节点性能实验。",
+      "why": "把策略更新后的缓存污染问题做成可验证的工程边界。",
+      "limit": "salt 只覆盖经 verl 准入的请求，直连 HTTP 绕过；池默认关闭，仍受 PD、separate_async 组合限制。",
+      "links": [
+        {
+          "label": "官方代码 PR",
+          "url": "https://github.com/verl-project/verl/pull/8828"
+        },
+        {
+          "label": "合并提交",
+          "url": "https://github.com/verl-project/verl/commit/0cdfe250d1318722924b2d517f823770f4296776"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "FZYsheep（公开提交账号）",
+          "verl 项目",
+          "12-25 15:28:06 北京时间（merged_at）",
+          "GitHub main 核心代码；不是发行版"
+        ],
+        "abstract": [
+          "The CUDA rollout backend can point an existing vLLM cache pool at a separately provisioned Mooncake Store. The change validates node-local settings and preserves policy-version salt across a wake cycle.",
+          "项目把 CUDA rollout 缓存池接到独立启动的 Mooncake；节点配置和策略版本盐值约束哪些数据可以复用。公开验证主要证明入口和缓存正确性，不证明训练提速。"
+        ],
+        "technical": [
+          "rollout 进程休眠与恢复、模型权重更新时，外部缓存必须在正确命名空间内读取。",
+          "重用缓存池与 master 生命周期配置，增加外部策略，带版本盐的请求隔离缓存。",
+          "verl 请求准入 → 带 salt 的 vLLM worker → 节点配置解析 → 外部 Mooncake Store。",
+          "引入 CUDA 外置部署路径，不新增训练端遥测或独立启动器。",
+          "CPU 测试与 A100 冒烟由作者报告；训练质量、采样成本、墙钟与多节点利用率均未测。"
+        ],
+        "editorial": [
+          "使共置训练/推理更容易实测缓存与进程独立的收益。",
+          "A100 结果来自嵌入式而非多节点；没有独立复现、成本或吞吐数据。",
+          "加入不同版本同一 prompt 的负向测试，再做真实 rollout 与训练混部压测。"
+        ]
+      },
+      "related": [
+        {
+          "title": "verl KV 池",
+          "url": "https://github.com/verl-project/verl/pull/8645",
+          "note": "同用缓存池、socket 隔离和 master 生命周期；本次增加 CUDA 外置 Store。"
+        },
+        {
+          "title": "Mooncake",
+          "url": "https://arxiv.org/abs/2407.00079",
+          "note": "同为共享 KV 存储；新增的是训练 rollout 生命周期与版本语义。"
+        },
+        {
+          "title": "vLLM",
+          "url": "https://github.com/vllm-project/vllm",
+          "note": "共用 serving worker；策略版本 salt 由 verl 请求入口附加，不是所有 HTTP 流量天然隔离。"
+        }
+      ]
+    }
+  ],
+  "labSignals": [
+    {
+      "id": "trt-previous-turn",
+      "title": "NVIDIA：生成池引入基于会话历史的排队策略",
+      "note": "引用 Part I 的 TensorRT-LLM 条目；属项目 main 合并，不计新的独立工作。"
+    }
+  ],
+  "topics": [
+    {
+      "id": "psa",
+      "label": "长上下文与 KV 预取"
+    },
+    {
+      "id": "sglang-egm",
+      "label": "NVLink / EGM 缓存"
+    },
+    {
+      "id": "trt-previous-turn",
+      "label": "PD 服务调度"
+    },
+    {
+      "id": "gaipo",
+      "label": "RL 奖励与优势"
+    },
+    {
+      "id": "ds-stream-scores",
+      "label": "TP 训练评分"
+    },
+    {
+      "id": "verl-external-store",
+      "label": "Rollout 基础设施"
+    }
+  ],
+  "archive": [
+    {
+      "date": "2026-12-24",
+      "title": "12-24 日报"
+    },
+    {
+      "date": "2026-12-23",
+      "title": "12-23 日报"
+    }
+  ],
+  "trends": [
+    {
+      "title": "当日｜缓存容量与生命周期是两类不同的优化",
+      "note": "PSA 改变主机 KV 的访问时序；SGLang 改变 EGM 缓存持有者；verl 改变 rollout 的外部缓存部署与版本隔离。只有 PSA 有此处可比较的吞吐表。",
+      "links": [
+        {
+          "label": "PSA",
+          "url": "https://arxiv.org/abs/2612.40067v1"
+        },
+        {
+          "label": "SGLang EGM",
+          "url": "https://github.com/sgl-project/sglang/pull/60127"
+        },
+        {
+          "label": "verl 外部 Store",
+          "url": "https://github.com/verl-project/verl/pull/8828"
+        }
+      ]
+    },
+    {
+      "title": "当日｜后训练同时在改奖励规则和评分路径",
+      "note": "GAIPO 的数据回答质量折中；DeepSpeed PR 验证的是评分算子正确性。不要将质量增益等同于训练提速。",
+      "links": [
+        {
+          "label": "GAIPO",
+          "url": "https://arxiv.org/abs/2612.40728v1"
+        },
+        {
+          "label": "DeepSpeed",
+          "url": "https://github.com/deepspeedai/DeepSpeed/pull/9117"
+        }
+      ]
+    }
+  ],
+  "inclusionBasis": "北京时间 2026-12-25 00:00–23:59（24 日 16:00Z 至 25 日 16:00Z，不含终点）。arXiv cs.LG 新列表标记 12-25；按官方可用性与节假日公告，常规 12-24 美东晚间批次对应北京 12-25 上午；美东 12-25 晚间停发是另一时段。采用 v1 新列表标签与批次推定，不将各自 12-23/24 UTC 提交写作当日提交，也不虚报逐篇公开分钟。代码只计明确进入官方 main 的新核心实现，按 PR merged_at，不等同发布包。",
+  "deduplication": "以 arXiv ID/版本和 GitHub 仓库+PR 作为稳定标识；检查 main 结构化归档、现有公开日期及 Notion 折叠索引。厂商信号引用正文，不重复计入独立工作。",
+  "audit": "查阅 arXiv cs.DC、cs.CL、cs.LG、cs.AI 当日新列表、交叉与替换条目，按系统主题及 RL 算法/长程交互/rollout 工程筛选。Godwit 与 DualGate 分别留作研究观察和再验证（系统外推、真实小样本）；本期不把修订标签直接等同重大变化。核心代码检查 vLLM、SGLang、TensorRT-LLM、FlashInfer、LMCache、Mooncake、DistServe、DeepSpeed、Triton、NCCL、NVSHMEM、Megatron、TorchTitan、PyTorch Distributed/FSDP、Transformer Engine、OpenRLHF、verl、TRL；Splitwise、MegaScaleInfer、NeMo 的目标入口本次未完整核验。TRL Blackwell 回退为兼容性修复，vLLM #77597 为前一期关注的卸载路径扩展，此处不独立计数。监测 OpenAI、Anthropic、DeepMind、Meta、DeepSeek、Qwen、Kimi、Hunyuan、GLM、Seed、NVIDIA、MiniMax、Mistral、xAI、Microsoft、Amazon、Apple、Baidu、LongCat、MiMo、StepFun、InclusionAI、OpenBMB、InternLM 的官方入口或域名索引，部分入口不可读或无精确时戳。DeepSeek 图片搜索属于应用能力；Ling 3.3 Flash 的 vLLM 合并已见，但权重首次开放的精确时刻未核实，不把二手发布时间当发布证据；微软 S1bylSense 未核实首次公开时刻，暂不计。未核实作者项目页或仓库中的对应架构原图，全部省略。"
+}
