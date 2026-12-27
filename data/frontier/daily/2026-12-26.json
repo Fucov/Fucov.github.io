@@ -1,6 +1,7 @@
 {
   "kind": "daily",
   "date": "2026-12-26",
+  "nextDate": "2026-12-27",
   "generatedAt": "2026-12-26T17:59:31Z",
   "previousDate": "2026-12-25",
   "lead": "本期新增来自官方核心代码：FA2 拆混批减少空算，FP4 原地重排压低启动显存，Mooncake 降低小消息的主机等待；rollout 控制面也有一项实质更新。",
