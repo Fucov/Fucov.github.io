@@ -1,6 +1,7 @@
 {
   "kind": "daily",
   "date": "2026-12-28",
+  "nextDate": "2026-12-29",
   "generatedAt": "2026-12-28T18:01:47Z",
   "previousDate": "2026-12-27",
   "lead": "后训练新增两条可分开复现的路径：TRL 减少多轮树注意力的重复 K/V；verl 与 DeepSpeed 改进分片权重同步。推理侧重点是跨编码器缓存与长上下文容量。",

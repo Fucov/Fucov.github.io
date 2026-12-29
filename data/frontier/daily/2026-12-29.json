@@ -1,0 +1,576 @@
+{
+  "kind": "daily",
+  "date": "2026-12-29",
+  "generatedAt": "2026-12-29T18:09:08Z",
+  "previousDate": "2026-12-28",
+  "lead": "首发论文聚焦两种浪费：MoE 中的闲置显存和通信空档，以及后训练中最后会被丢弃的 rollout。",
+  "highlights": [
+    "obscura",
+    "reframe",
+    "tarot"
+  ],
+  "items": [
+    {
+      "id": "reframe",
+      "stableId": "arxiv:2612.41967v1",
+      "part": 1,
+      "shortName": "ReFrame 专家/KV 共用显存",
+      "title": "ReFrame 让 MoE 专家和 KV 缓存弹性共用显存",
+      "originalTitle": "ReFrame: Elastic Expert–KV Memory Sharing for Mixture-of-Experts Serving",
+      "tags": [
+        "MoE",
+        "专家驻留",
+        "KV admission"
+      ],
+      "score": [
+        22,
+        18,
+        14,
+        14,
+        8,
+        6,
+        5
+      ],
+      "highlight": "专家层的冷容量能暂时接住 KV，而不是被固定分区锁死。",
+      "method": "带类型的显存 frame 可在专家权重与 KV 块间重绑定；受限借用绑定到触发请求，私有容量优先，专家由 rank 级缓存和有界主机准备补供。",
+      "result": "论文：4×A100 80GB、Qwen3-235B-A22B、TP4/EP4 两组混合回放，在独立同批预算对照下，轨迹完成时间相对 vLLM 0.29 CPU offload 减为约 1/2.74（作者报告 2.74×）；不是任意负载的吞吐倍数。",
+      "why": "同时改变缓存准入与专家驻留，是可在小集群上研究的容量竞争问题。",
+      "limit": "两组负载与具体基线受限；注意独立 matched-batch 与另一个 2,048-token 基线不是同一组实验；专用代码未核实。",
+      "links": [
+        {
+          "label": "论文",
+          "url": "https://arxiv.org/abs/2612.41967v1"
+        },
+        {
+          "label": "PDF",
+          "url": "https://arxiv.org/pdf/2612.41967v1"
+        },
+        {
+          "label": "全文",
+          "url": "https://arxiv.org/html/2612.41967v1"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "Bo Liu、Zhaozong Wang、Yu Zhang、Pengfei Gao、Yupeng Wei、Yongping Zhang",
+          "University of Bristol；北京航空航天大学；University of Manchester",
+          "12-25 09:02:38 UTC 提交；12-29 首次公开列表（北京时间上午批次）",
+          "arXiv 预印本 v1；正式发表 venue 未核实"
+        ],
+        "abstract": [
+          "ReFrame switches memory frames between the expert-weight and KV representations as demand changes. Its borrowing policy is bounded, while a rank-wide expert cache and host-side preparation maintain weights for execution.",
+          "让显存按需求临时供不同数据结构使用。调度端借用本地低活跃专家区域给拥堵的 KV 请求，同时保留足够专家来服务路由。"
+        ],
+        "technical": [
+          "固定专家/KV 分区导致一边闲置、一边出现准入等待。",
+          "重绑定相同显存并保留原生张量/页视图，给借用设置触发规则和上限。",
+          "专家供给、KV 分配与请求生命周期联动；优先用私有块，借用容量不向无关请求散播。",
+          "用可逆的显存类型切换而不是静态切分，限制容量借用干扰。",
+          "两组混合 workload，最多 12 并发、16K 序列、固定 128 贪心生成 token；原论文分别报告 SGLang/vLLM、多轮重复与 matched-batch。"
+        ],
+        "editorial": [
+          "适合研究共享预算何时能让请求入队，而非仅研究专家命中率。",
+          "固定 decode 长度和 trace 来源限制外推；需要计入失驻专家的传输代价。",
+          "复现按存活序列、活跃专家和 KV 页面分别计账，比较相同最大批与显存预算。"
+        ]
+      },
+      "related": [
+        {
+          "title": "PagedAttention",
+          "url": "https://arxiv.org/abs/2309.06180",
+          "note": "同管理 KV 块，但 ReFrame 改变其物理容量边界。"
+        },
+        {
+          "title": "MoE-Infinity",
+          "url": "https://arxiv.org/abs/2401.14361",
+          "note": "均利用专家活跃性；ReFrame 进一步把专家空间借给 KV。"
+        },
+        {
+          "title": "SGLang",
+          "url": "https://arxiv.org/abs/2312.07104",
+          "note": "同做在线缓存/调度；此处主增量是权重与 KV 的显存池调配。"
+        }
+      ]
+    },
+    {
+      "id": "obscura",
+      "stableId": "arxiv:2612.44469v1",
+      "part": 1,
+      "shortName": "Obscura 跨服专家再平衡",
+      "title": "Obscura 用通信空档重平衡跨服务器 MoE 专家负载",
+      "originalTitle": "Obscura: Reshaping MoE Computation with Hidden Communication",
+      "tags": [
+        "MoE EP",
+        "NVSHMEM",
+        "GPU-initiated RDMA"
+      ],
+      "score": [
+        23,
+        19,
+        14,
+        15,
+        8,
+        6,
+        5
+      ],
+      "highlight": "每台服务器的残余负载不均可成为关键路径，不只是单 rank 热点。",
+      "method": "从流水线反馈估计可被计算掩盖的通信预算；在预算内跨服务器复制专家并分流，再做服务器内重平衡。",
+      "result": "论文 8 节点 64×H20、EP64：相同 DeepSeekV3 trace 对 MoonEP，算法带宽 +19.6%、完整 prefill TTFT −13.2%；Qwen3 对应 +12.0% 与 −9.2%。这是不同指标而非可叠加收益。",
+      "why": "在同节点专家再平衡之外，给跨节点调度提供可实测的触发条件。",
+      "limit": "是否有通信空档取决于流水线、模型和互联；大规模扩展部分依赖仿真，专用代码未核实。",
+      "links": [
+        {
+          "label": "论文",
+          "url": "https://arxiv.org/abs/2612.44469v1"
+        },
+        {
+          "label": "PDF",
+          "url": "https://arxiv.org/pdf/2612.44469v1"
+        },
+        {
+          "label": "全文",
+          "url": "https://arxiv.org/html/2612.44469v1"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "Heng Xu、Yue Wang、Zhiwei Yu、Zhicheng Xu、Ying Zhou、Jialong Li",
+          "机构未独立核实",
+          "12-28 08:25:32 UTC 提交；12-29 首次公开列表（北京时间上午批次）",
+          "arXiv 预印本 v1；正式发表 venue 未核实"
+        ],
+        "abstract": [
+          "Obscura uses execution feedback to estimate cross-server transfers that can overlap existing computation. It moves expert work across servers within that budget before applying local rebalancing.",
+          "MoE 尾部计算让网络存在可借用的空档；方案让 GPU 常驻控制器决定搬多少专家状态，在不拉长关键路径的条件下缓解热点。"
+        ],
+        "technical": [
+          "服务器内均衡不能消除跨服务器总负载倾斜；直接搬专家可能反而拖慢。",
+          "用测得的执行时序确定传输预算，重排专家副本和 token 工作。",
+          "DeepEP 高吞吐路径扩展；节点内 CUDA IPC/NVLink，节点间 NVSHMEM/IBGDA。",
+          "把通信是否可隐藏纳入专家复制决策，联合局部与跨服动作。",
+          "EP16/32/64、DeepSeekV3-671B 与 Qwen3-235B 路由形状；同 trace 对 NCCL、DeepEP、MoonEP、UltraEP；另有 Megatron 部署与仿真，未把不同实验最大值合并。"
+        ],
+        "editorial": [
+          "与 MoE/EP 最相关的对照不是单看 AllToAll 带宽，而是服务器关键路径。",
+          "64 卡结果无法线性推给更大的拓扑或 burst decode；复制增加驻留资源。",
+          "按服务器记录可遮蔽空档、复制字节和尾部专家时长，再核对完整 TTFT。"
+        ]
+      },
+      "related": [
+        {
+          "title": "DeepEP",
+          "url": "https://github.com/deepseek-ai/DeepEP",
+          "note": "同是 GPU 驱动通信；Obscura 使用其基础并更改跨服专家工作分配。"
+        },
+        {
+          "title": "Mooncake / MoonEP",
+          "url": "https://github.com/kvcache-ai/Mooncake",
+          "note": "同做 EP 数据面；论文以 MoonEP 的节点内均衡作对照。"
+        },
+        {
+          "title": "NCCL",
+          "url": "https://github.com/NVIDIA/nccl",
+          "note": "同是通信基线；原始路由未改变时，通信库不能单独消除专家负载偏斜。"
+        }
+      ]
+    },
+    {
+      "id": "w4a8-hopper",
+      "stableId": "github:sgl-project/sglang#40538",
+      "part": 1,
+      "shortName": "H200 W4A8 MoE",
+      "title": "SGLang 接入 Hopper FlashInfer W4AFP8 MoE 后端",
+      "originalTitle": "FlashInfer CUTLASS MoE for W4AFP8 on SM90",
+      "tags": [
+        "H200",
+        "W4A8",
+        "CUTLASS"
+      ],
+      "score": [
+        16,
+        17,
+        14,
+        13,
+        8,
+        9,
+        5
+      ],
+      "highlight": "大 prefill 能受益，小 decode 可能变慢，适合按负载重选后端。",
+      "method": "加载时按 FlashInfer 格式重排 INT4 权重和 group-128 尺度，静态 FP8 activation 进入 fused MoE；保留原生 CUTLASS 作为替代。",
+      "result": "PR：8×H200，GLM-5.3-W4AFP8、TP8/EP1、16K 输入/128 输出、并发 128 时吞吐 210.65→216.27 tok/s（+2.7%）；并发 8 时 129.78→128.51 tok/s（−1.0%）。",
+      "why": "同一负载矩阵给出端到端小幅收益，而非把 MoE kernel 的双位数下降当整机提升。",
+      "limit": "限定 SM90、静态尺度、A2A none，非 DeepEP；舍入不同，不应从 200 题筛查推导广泛精度。",
+      "links": [
+        {
+          "label": "官方代码 PR",
+          "url": "https://github.com/sgl-project/sglang/pull/40538"
+        },
+        {
+          "label": "合并提交",
+          "url": "https://github.com/sgl-project/sglang/commit/a856b04998a8a085227ed0a445e4fd41d1253480"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "cognaiger9（公开账号）",
+          "SGLang 项目；机构未核实",
+          "12-29 21:06:54 北京时间（merged_at）",
+          "官方 GitHub 主线核心代码；非发行版"
+        ],
+        "abstract": [
+          "SGLang adds a FlashInfer CUTLASS backend for group-scaled INT4 expert weights and static FP8 activations on SM90. Benchmarks show a workload-dependent crossover against the native runner.",
+          "加载端为新后端重排权重和尺度；prefill 形状较大时更快，但 token 较少的 CUDA Graph 路径有退化。"
+        ],
+        "technical": [
+          "原生 W4A8 是单路，已有 FlashInfer 内核未接入运行时。",
+          "在权重准备与 runner 添加独立量化选择、兼容检查和缓存标签。",
+          "INT4 输入重排→静态 FP8 量化→FlashInfer CUTLASS fused experts。",
+          "将优化交给可选择的后端并明确形状限制。",
+          "作者单 H200 的 MoE 微基准排除 collective；8 卡另测服务与短小准确率筛查，数值路径不要求逐位一致。"
+        ],
+        "editorial": [
+          "8×H200 用户有可落地的优化开关。",
+          "稳态收益依赖 prefill 比例和并发。",
+          "应按 prefill/decode 分别测，设最小值得切换的 shape。"
+        ]
+      },
+      "related": [
+        {
+          "title": "FlashInfer",
+          "url": "https://arxiv.org/abs/2501.01005",
+          "note": "共享内核框架；这项工作主要是运行时接入与验证。"
+        },
+        {
+          "title": "CUTLASS",
+          "url": "https://github.com/NVIDIA/cutlass",
+          "note": "现有矩阵算子基础；新增量是加载布局及 runner 拓扑约束。"
+        },
+        {
+          "title": "DeepEP",
+          "url": "https://github.com/deepseek-ai/DeepEP",
+          "note": "同处理 MoE 系统；本路径不支持其 AllToAll 组合。"
+        }
+      ]
+    },
+    {
+      "id": "tarot",
+      "stableId": "arxiv:2612.41639v1",
+      "part": 2,
+      "shortName": "Tarot rollout 好组优先",
+      "title": "Tarot 用组内早期信号减少无效 rollout",
+      "originalTitle": "Tarot: Optimizing RL Post-Training with Predictive Filter and Group-Utility-Aware Scheduler",
+      "tags": [
+        "RL Infra",
+        "rollout 调度",
+        "Agentic RL"
+      ],
+      "score": [
+        21,
+        19,
+        14,
+        15,
+        8,
+        7,
+        5
+      ],
+      "highlight": "在组全部生成之前，就判断这组是否值得占用生成预算。",
+      "method": "在线小决策树使用组内先完成的轨迹，估计组是否会产生有差异的奖励；过滤低效用组并调度剩余轨迹。",
+      "result": "论文：8×H100、Qwen3-8B、Terminal-Bench，和同一 Slime 的 early-filter 启发式比，到验证准确率 0.807 从 29.6 降至 19.5 小时；200 步从 31.3 降至 23.9 小时。这是两种计量口径。",
+      "why": "明确连通 rollout 浪费、步速与达到相同效果的墙钟。",
+      "limit": "全赢/全输是否无学习信号取决于目标；早期预测偏差可能影响难例，跨任务结论需复测，专用代码未核实。",
+      "links": [
+        {
+          "label": "论文",
+          "url": "https://arxiv.org/abs/2612.41639v1"
+        },
+        {
+          "label": "PDF",
+          "url": "https://arxiv.org/pdf/2612.41639v1"
+        },
+        {
+          "label": "全文",
+          "url": "https://arxiv.org/html/2612.41639v1"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "Gangmuk Lim、Aneesh Durg、Brighten Godfrey、Christopher J. Rossbach、Aashaka Shah、Roshan Dathathri",
+          "UIUC；UT Austin；Microsoft；Microsoft Research",
+          "12-25 01:23:40 UTC 提交；12-29 首次公开列表（北京时间上午批次）",
+          "arXiv 预印本 v1；正式发表 venue 未核实"
+        ],
+        "abstract": [
+          "Tarot predicts whether a partially sampled group will supply useful reward contrast and gives promising groups priority. Lightweight decision trees are updated from rollout observations and deployed as Slime plugins.",
+          "传统流程先生成全部，再丢掉同质组。Tarot 用先到轨迹预判有效组，减少无效生成并调度更有希望的组，需监控因此改变的数据分布。"
+        ],
+        "technical": [
+          "形成组的 token 大量浪费在相同奖励轨迹上。",
+          "按组收集早期证据，在线预测，并按到达顺序和效用设优先级。",
+          "Slime rollout 接入过滤器与调度插件，训练目标不直接改变。",
+          "把排序单位从单请求改为组效用，并以在线模型适配 checkpoint。",
+          "4 个工作负载、最多 16 H100；目标准确率、固定步数和采样浪费分别报告。"
+        ],
+        "editorial": [
+          "单 8 卡即可复现有明显墙钟变化的核心情形。",
+          "不同奖励稀疏性与工具运行耗时可能改变筛除收益。",
+          "复现需报告留下的任务难度分布、每有效组 token、固定预算质量。"
+        ]
+      },
+      "related": [
+        {
+          "title": "DAPO",
+          "url": "https://arxiv.org/abs/2503.14476",
+          "note": "都关注无效组；Tarot 强调提前预测、少生成与顺序调度。"
+        },
+        {
+          "title": "DeepSeekMath / GRPO",
+          "url": "https://arxiv.org/abs/2402.03300",
+          "note": "沿用组相对学习前提；本工作不改 GRPO 损失。"
+        },
+        {
+          "title": "Slime",
+          "url": "https://github.com/THUDM/slime",
+          "note": "同一 rollout 底座；新增过滤器和组级调度。"
+        }
+      ]
+    },
+    {
+      "id": "caps",
+      "stableId": "arxiv:2612.43236v1",
+      "part": 2,
+      "shortName": "CAPS 约束失败优势",
+      "title": "CAPS 缩短 RLVR 失败长尾而不奖励提前放弃",
+      "originalTitle": "CAPS: Taming Failure Tails in RLVR Without Rewarding Surrender",
+      "tags": [
+        "RL 算法",
+        "奖励与验证",
+        "预算控制"
+      ],
+      "score": [
+        22,
+        18,
+        14,
+        14,
+        7,
+        6,
+        5
+      ],
+      "highlight": "压长度时，不能让最短的错误轨迹因组内中心化而受奖。",
+      "method": "把优势视作组内目标质量，一维最小 KL 投影约束失败样本只流出质量不流入，并由预算控制器调节长度压力。",
+      "result": "六数学套件，R1-Distill-Qwen-1.5B/7B；训练 300 步，分别 1/4 张 H200。论文 1.5B 对 Base：平均生成 token 7,322→3,407，准确率 55.6%→58.2%；7B CAPS 68.5%，作者称接近 Base。这里是评测 token，不是实测墙钟减半。",
+      "why": "给 verifier 奖励与长度压力一个能直接检查的冲突约束。",
+      "limit": "评测集中于数学与两种蒸馏模型；奖励投影防的是组内机制错误，不等于消除所有奖励投机；代码未核实。",
+      "links": [
+        {
+          "label": "论文",
+          "url": "https://arxiv.org/abs/2612.43236v1"
+        },
+        {
+          "label": "PDF",
+          "url": "https://arxiv.org/pdf/2612.43236v1"
+        },
+        {
+          "label": "全文",
+          "url": "https://arxiv.org/html/2612.43236v1"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "Juntao Xu、Qichao Zhao、Zihan Wang、Ruicheng Zhang、Zhouyang Jiang、Hoi Fan Au、Xinyu Wang",
+          "机构未独立核实",
+          "12-27 04:46:29 UTC 提交；12-29 首次公开列表（北京时间上午批次）",
+          "arXiv 预印本 v1；正式发表 venue 未核实"
+        ],
+        "abstract": [
+          "CAPS formulates length shaping as a constrained projection of group advantages. Incorrect responses cannot gain target mass, and a budget controller adjusts the pressure to shorten responses.",
+          "长度惩罚经组内基线后可能反过来奖励短错误。CAPS 直接约束优势分配，通过可解的一维投影避免该情况，并控制冗长输出。"
+        ],
+        "technical": [
+          "长度惩罚作用于奖励，不能保证归一化后的失败优势不为正。",
+          "在目标质量空间做有上界的零和 KL 投影，按预算调节。",
+          "保持原 RLVR 采样流程，以优势算子替换常规长度 shaping；verl/vLLM 实验。",
+          "将失败不得获额外优势写为约束，而不是再选惩罚系数。",
+          "300 步、两种模型与六数学套件；报告评测 token、准确率和 pass@16；不以局部算子开销当端到端训练收益。"
+        ],
+        "editorial": [
+          "很适合用组内成功率和轨迹尾长验证过拟合风险。",
+          "对模糊奖励或多目标 agent 还缺对照。",
+          "用同采样数量、同终止条件对比质量，并独立统计失败长度和训练墙钟。"
+        ]
+      },
+      "related": [
+        {
+          "title": "GRPO",
+          "url": "https://arxiv.org/abs/2402.03300",
+          "note": "同用相对优势；新增失败目标质量约束。"
+        },
+        {
+          "title": "DAPO",
+          "url": "https://arxiv.org/abs/2503.14476",
+          "note": "都关注长输出；DAPO 的 overlong 策略与 CAPS 的优势投影不同。"
+        },
+        {
+          "title": "DeepSeek-R1",
+          "url": "https://arxiv.org/abs/2501.12948",
+          "note": "共享可验证推理训练背景；这里解决预算中的失败长尾。"
+        }
+      ]
+    },
+    {
+      "id": "yulan-hybrid",
+      "stableId": "arxiv:2612.43935v1",
+      "part": 3,
+      "shortName": "YuLan-Hybrid",
+      "title": "YuLan-Hybrid 从密集模型逐步转成 34B-A2B 混合注意力 MoE",
+      "originalTitle": "YuLan-Hybrid: A MoE Language Model with Hybrid Linear and Sparse Attention",
+      "tags": [
+        "模型技术报告",
+        "MoE upcycling",
+        "混合注意力"
+      ],
+      "score": [
+        21,
+        17,
+        14,
+        14,
+        8,
+        6,
+        5
+      ],
+      "highlight": "不从零训练：逐阶段改注意力、复制稀疏专家并延长上下文。",
+      "method": "以 2.42B YuLan-Mini 为起点，通过线性注意力转换、MoE upcycling、稀疏注意力转换，约 1T 额外训练 token。",
+      "result": "报告给出 34B 总参、2B 激活与 512K 支持。单 A800、8,192 行、hidden 2,048、词表 99,000 的单组件比较中，Triton CE 增量显存较 chunked Transformer Engine 低约 21%，但前反向约慢 7%；不是模型整体训练加速。",
+      "why": "提供用有限资源分阶段改变架构的工程细节，同时报告某些内核的显存–耗时折中。",
+      "limit": "作者宣布将发布资源；本次项目 URL 访问返回 404，不能宣称代码或权重已开放。没有同预算从零训练的完备可比证据。",
+      "links": [
+        {
+          "label": "论文",
+          "url": "https://arxiv.org/abs/2612.43935v1"
+        },
+        {
+          "label": "PDF",
+          "url": "https://arxiv.org/pdf/2612.43935v1"
+        },
+        {
+          "label": "全文",
+          "url": "https://arxiv.org/html/2612.43935v1"
+        },
+        {
+          "label": "作者声明的项目入口（未开放核实）",
+          "url": "https://github.com/RUCAIBox/YuLan-Hybrid"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "YuLan Hybrid Team",
+          "YuLan Hybrid Team；机构归属未进一步核实",
+          "12-27 20:20:23 UTC 提交；12-29 首次公开列表（北京时间上午批次）",
+          "arXiv 预印本 v1；正式发表 venue 未核实"
+        ],
+        "abstract": [
+          "The report develops a 34B-parameter hybrid-attention MoE from the smaller dense YuLan-Mini checkpoint through staged continual training. It documents the architecture transitions and engineering across GPU and NPU platforms.",
+          "将已有密集骨架逐步改成线性与稀疏注意力组合，再扩出 MoE 专家，并用增量训练适配长上下文。报告的价值在转换过程，而不只在榜单。"
+        ],
+        "technical": [
+          "直接从零训练大模型成本高，结构多处同时变更较难诊断。",
+          "顺序转换线性注意力、稀疏专家和稀疏注意力，配套增量数据训练。",
+          "34B-A2B MoE，线性与稀疏注意力混合；报告同时讲 GPU/NPU 训练支持。",
+          "在已有密集模型上把多种架构转换拆成有顺序的训练阶段。",
+          "报告图 1 列 A800 集群、Hopper 和 16–32 Ascend NPU；另在单 A800 做同形状 CE 对照，未用它代表整套预算。"
+        ],
+        "editorial": [
+          "对有限资源组，重要的是哪些阶段能复用前序权重与算力。",
+          "开放状态、独立复现与等预算 baseline 仍待明确。",
+          "关注转换后恢复速度、每阶段新增 token 与长上下文内核计量。"
+        ]
+      },
+      "related": [
+        {
+          "title": "Sparse Upcycling",
+          "url": "https://arxiv.org/abs/2212.05055",
+          "note": "同以密集模型初始化专家；本报告还分段转换注意力结构。"
+        },
+        {
+          "title": "DeepSeek-V3",
+          "url": "https://arxiv.org/abs/2412.19437",
+          "note": "同用稀疏专家；其大规模原生训练方案与本项的续训 upcycling 不同。"
+        },
+        {
+          "title": "Mamba",
+          "url": "https://arxiv.org/abs/2312.00752",
+          "note": "同探索线性序列成本；本报告是线性/稀疏注意力组合而非状态空间模型复现。"
+        }
+      ]
+    }
+  ],
+  "labSignals": [],
+  "topics": [
+    {
+      "id": "reframe",
+      "label": "ReFrame 专家/KV 共用显存"
+    },
+    {
+      "id": "obscura",
+      "label": "Obscura 跨服专家再平衡"
+    },
+    {
+      "id": "w4a8-hopper",
+      "label": "H200 W4A8 MoE"
+    },
+    {
+      "id": "tarot",
+      "label": "Tarot rollout 好组优先"
+    },
+    {
+      "id": "caps",
+      "label": "CAPS 约束失败优势"
+    },
+    {
+      "id": "yulan-hybrid",
+      "label": "YuLan-Hybrid"
+    }
+  ],
+  "archive": [
+    {
+      "date": "2026-12-28",
+      "title": "12-28 日报"
+    },
+    {
+      "date": "2026-12-27",
+      "title": "12-27 日报"
+    }
+  ],
+  "trends": [
+    {
+      "title": "当日｜MoE 在显存、通信两个维度找可回收余量",
+      "note": "ReFrame 重用低活跃专家的空间，Obscura 借重叠中的通信预算；两者优化对象不同，不合并加速倍数。",
+      "links": [
+        {
+          "label": "ReFrame",
+          "url": "https://arxiv.org/abs/2612.41967v1"
+        },
+        {
+          "label": "Obscura",
+          "url": "https://arxiv.org/abs/2612.44469v1"
+        }
+      ]
+    },
+    {
+      "title": "当日｜减少 rollout 浪费要区分生成成本和学习信号",
+      "note": "Tarot 在组完成前选择，CAPS 在优势分配阶段避免奖短错；一个报告墙钟，一个报告数学评测 token 与质量。",
+      "links": [
+        {
+          "label": "Tarot",
+          "url": "https://arxiv.org/abs/2612.41639v1"
+        },
+        {
+          "label": "CAPS",
+          "url": "https://arxiv.org/abs/2612.43236v1"
+        }
+      ]
+    }
+  ],
+  "inclusionBasis": "北京时间 2026-12-29 00:00–23:59（UTC 12-28 16:00 含至 12-29 16:00 不含）。论文核对 arXiv cs.DC/CL/LG/AI 名义 12-29 当日列表中的 v1；按 arXiv 官方节日安排，美东周一 12-28 20:00 对应北京 12-29 09:00；候选均符合该公告截点，不把提交日误称列表公开日。代码只按官方 PR merged_at 计已进入主线，不当作发行包或开发分支首发。",
+  "deduplication": "按 arXiv 基础 ID 与版本、官方仓库+PR 对照结构化 main 和固定 Notion 折叠；跨区以唯一主收录为准。Obscura 同时有训练实验，主收推理 MoE，不复计。",
+  "audit": "筛查四类 arXiv 的新提交、交叉与替换，并定向检查训练 RL 算法、奖励、长程 Agentic RL、rollout 工程。DSparse v1 提交接近截止点，单批细分未核实，保留观察。Plait、FreeInference、Batch-Invariant、PanoSpec、LEND 等未完成同等深度的一手实验验证，不入选；旧版替换无确证重大变化不重收。主动检查 vLLM、SGLang、TensorRT-LLM、FlashInfer、LMCache、Mooncake、DistServe、DeepSpeed、Triton、NCCL、NVSHMEM、Megatron、TorchTitan、Transformer Engine、OpenRLHF、verl、TRL；PyTorch 主线请求及 Splitwise、MegaScaleInfer、NeMo 未完整核验。TRL 正式版、Mooncake RC、Megatron #7083 和 vLLM #68196 是候选，未把未做完整变更审计或局部数据写成独立结论。实验室检索按 OpenAI、Anthropic、DeepMind、Meta、DeepSeek、Qwen、Kimi、Hunyuan、GLM、Seed、NVIDIA、MiniMax、Mistral、xAI、Microsoft、Amazon、Apple、Baidu、LongCat、MiMo、StepFun、InclusionAI、OpenBMB、InternLM 官方域名或仓库定向筛选；部分入口未完整核验。无适用的官方架构图直链获核验，未配图。"
+}
