@@ -1,0 +1,609 @@
+{
+  "kind": "daily",
+  "date": "2026-12-30",
+  "generatedAt": "2026-12-30T18:09:33Z",
+  "previousDate": "2026-12-29",
+  "nextDate": null,
+  "lead": "长上下文推理的收益要区分显存容量与固定并发速度；RL 系统有两条抓手：少搬权重、少重做采样。",
+  "highlights": [
+    "moodist",
+    "cachesplice",
+    "nextupdate"
+  ],
+  "items": [
+    {
+      "id": "cachesplice",
+      "stableId": "arxiv:2612.45583v1",
+      "part": 1,
+      "shortName": "CacheSplice",
+      "title": "CacheSplice：低比特 KV 起草，按需取回残差验证",
+      "originalTitle": "CacheSplice: An Efficient Self-Speculative System for Long-Context Large Language Model Inference",
+      "tags": [
+        "层次 KV",
+        "自投机",
+        "低比特注意力"
+      ],
+      "score": [
+        23,
+        18,
+        14,
+        14,
+        8,
+        6,
+        5
+      ],
+      "method": "同一个模型用 GPU 上的低比特 KV 起草，校验时只拉回重要位置的 CPU 残差，其他位置仍参与低比特注意力。",
+      "result": "A100 40GB、Llama-3.1-8B、128K：同显存上限下最大并发 1→5，峰值解码吞吐是 vLLM 的 3.3 倍；固定单请求时约 1.3 倍。",
+      "why": "把 CPU offload 从搬整段 KV 变成搬少量残差；收益主要来自可容纳更多请求。",
+      "limit": "是混合精度验证，不保证逐 token 等同 BF16；作者的峰值测试不是在线服务 SLO。官方实现未核实。",
+      "highlight": "A100 40GB、128K 下最大批峰值 3.3×；单请求约 1.3×。",
+      "links": [
+        {
+          "label": "论文",
+          "url": "https://arxiv.org/abs/2612.45583"
+        },
+        {
+          "label": "PDF",
+          "url": "https://arxiv.org/pdf/2612.45583v1"
+        },
+        {
+          "label": "正文",
+          "url": "https://arxiv.org/html/2612.45583v1"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "Cunyang Wei；Prajwal Singhania；Abhinav Bhatele；Yafan Huang",
+          "University of Maryland, College Park",
+          "v1 提交 12-28 21:32:48 UTC（北京 12-29）；12-30 首次公共列表",
+          "arXiv 预印本"
+        ],
+        "abstract": [
+          "CacheSplice stores the draft key-value cache at low precision on the accelerator and keeps refinement bits in host memory. It selects which positions to refine for verification, uses packed attention kernels, and pipelines host transfers. Experiments study decoding throughput, memory and long-context accuracy.",
+          "在保持全上下文参与注意力的前提下，系统把高精度信息分层存放。起草全程不读 CPU，只有验证需要时才提升少数位置的精度。"
+        ],
+        "technical": [
+          "长上下文 decode 容量和带宽都被 KV 限制；单纯降位宽或丢 token 会损失质量。",
+          "将量化表示拆成底位宽与残差；用草稿注意力选位置，并由相邻草稿步流水拉取。",
+          "GPU 运行 packed 草稿核，并在验证阶段分别计算低比特与恢复精度的贡献后合并；独立流拉取 CPU 残差。",
+          "未选 token 仍用低位宽参与验证，不等价于稀疏丢弃。按显存和实测接受率调整草稿长度。",
+          "图 11 对照 vLLM 等，在 A100 40GB 跑 Llama-3.1-8B，在 A100 80GB 跑 Qwen3-14B。表 3 单条 128K Llama 请求：GPU KV 16.0→2.9 GiB，另需 6.0 GiB 主存。RULER/LongBench 精度另测。"
+        ],
+        "editorial": [
+          "单卡长上下文部署可先复现固定 batch，再扫最大批量，区分算法速度与容量收益。",
+          "近似验证需要按任务校验；主存带宽、NUMA 和预取抖动会改变收益。",
+          "不要把单请求显存下降与最大批吞吐当成同一组延迟指标。"
+        ]
+      },
+      "related": [
+        {
+          "title": "QuantSpec",
+          "url": "https://arxiv.org/abs/2502.10424",
+          "note": "同用量化 KV 自投机；CacheSplice 的增量是拆分残差、在 GPU 直接读低比特及稀疏拼回。"
+        },
+        {
+          "title": "Quest",
+          "url": "https://arxiv.org/abs/2406.10774",
+          "note": "同样识别关键位置；Quest 偏向跳读 CacheSplice 则保留其他 token 的低比特贡献。"
+        },
+        {
+          "title": "InfiniGen",
+          "url": "https://arxiv.org/abs/2406.19707",
+          "note": "均利用主机内存与预取；CacheSplice 按草稿步传残差，避免搬整条高精度 KV。"
+        }
+      ]
+    },
+    {
+      "id": "brace-kv",
+      "stableId": "arxiv:2612.45573v1",
+      "part": 1,
+      "shortName": "BRACE-KV",
+      "title": "BRACE-KV：给每个请求分配带风险约束的 KV 预算",
+      "originalTitle": "BRACE-KV: Risk-Controlled Budget Selection for KV-Cache Compression",
+      "tags": [
+        "KV 压缩",
+        "预算校准",
+        "质量尾部"
+      ],
+      "score": [
+        21,
+        16,
+        13,
+        13,
+        7,
+        5,
+        5
+      ],
+      "method": "先离线求每条请求的稳定最小预算，再用独立数据校准临界分数，根据请求调节压缩预算。",
+      "result": "B200 上的 LongBench 离线评估，4 种 8B 模型／后端搭配：平均选用全 KV 的 38.86%，同风险上限下固定策略用 90.31%；测试欠配率 8.06%。",
+      "why": "把压缩从‘每条请求同一个比例’变成可校准的质量—预算决策。",
+      "limit": "校准依赖分布假设；欠配率不是最大掉分上限，该策略的 P99 掉分反而高于固定策略。不等于线上吞吐提升。",
+      "links": [
+        {
+          "label": "论文",
+          "url": "https://arxiv.org/abs/2612.45573"
+        },
+        {
+          "label": "PDF",
+          "url": "https://arxiv.org/pdf/2612.45573v1"
+        },
+        {
+          "label": "正文",
+          "url": "https://arxiv.org/html/2612.45573v1"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "Hyunjin Yi；Oteo Mamo；Olga Kogiou；Guang Wang；Weikuan Yu",
+          "Florida State University",
+          "v1 提交 12-28 21:18:03 UTC（北京 12-29）；12-30 首次公共列表",
+          "arXiv；论文标注 EACL 2027 Findings 接收"
+        ],
+        "abstract": [
+          "BRACE-KV learns request-dependent memory budgets and calibrates the chance that a selected budget falls below a stable requirement. It accounts for non-monotone score curves and assesses the budget savings and quality tails of multiple calibration policies.",
+          "请求得分不一定随保留 KV 增加而单调上升，因此用一段稳定区间定义预算足够。方法以独立校准集制定风险门槛，在相同欠配风险目标下与固定预算比较。"
+        ],
+        "technical": [
+          "硬设统一保留率会对简单请求浪费内存，也可能让困难请求掉分。",
+          "在离散预算网格上形成稳定需求，把选得过低转成一个临界分数事件，用考虑并列值的顺序统计量校准。",
+          "离线采样任务分数曲线和训练预算分数；在线解码前从请求提取特征，转成 SnapKV 或 FastKV 的预算。",
+          "区分平均风险与严重尾部掉分，另设联合约束版本，允许用更大预算换尾部质量。",
+          "LongBench 涵盖 Llama/Ministral 搭配 FastKV/SnapKV，80 个切分评估单元；风险目标 10%，但 4/80 测试单元超过 10%。另在 B200 上做单卡 batch 16 微基准，选用预算比例不等于显存字节比例。"
+        ],
+        "editorial": [
+          "值得采用其预先定义质量下限的评测方法，从固定 token 上限切换到按请求风险。",
+          "线上分布漂移、任务打分器偏差和尾风险都可能破坏实际收益；官方代码未核实。",
+          "校准需要离线多档位生成；上线应保留回退与分布漂移告警。"
+        ]
+      },
+      "related": [
+        {
+          "title": "SnapKV",
+          "url": "https://arxiv.org/abs/2404.14469",
+          "note": "按提示中观察窗口选择重要 KV；BRACE-KV 作为外层控制每个请求预算。"
+        },
+        {
+          "title": "FastKV",
+          "url": "https://arxiv.org/abs/2502.01068",
+          "note": "用分层保留及选择降低推理成本；BRACE-KV 不改其保留核而改配额策略。"
+        },
+        {
+          "title": "Ada-KV",
+          "url": "https://arxiv.org/abs/2407.11550",
+          "note": "均作自适应预算；Ada-KV 在头之间分配，BRACE-KV 把校准目标放到请求之间。"
+        }
+      ]
+    },
+    {
+      "id": "hopper-dsv41",
+      "stableId": "github:sgl-project/sglang#63150",
+      "part": 1,
+      "shortName": "SGLang Hopper 紧凑候选",
+      "title": "SGLang：Hopper 只对入选块打分，并避免重复 JIT",
+      "originalTitle": "[Perf] [NVIDIA] dsv41-flash: Score only candidate blocks in Hopper decode",
+      "tags": [
+        "Hopper",
+        "DSA",
+        "Triton",
+        "DeepSeek-V4.1"
+      ],
+      "score": [
+        19,
+        17,
+        13,
+        14,
+        8,
+        9,
+        5
+      ],
+      "method": "让 Hopper 非投机验证的 decode 走紧凑候选表而非全行掩码，并将 batch 尺寸从部分 Triton 核的编译期常量改为运行时值。",
+      "result": "单 H200、CUDA Graph 100 次回放；64 行×65,536 可见位置、lmax=131,072，SGLang top-k 五层索引链中位数 1,644.5→610.9 µs。",
+      "why": "对 Hopper 上的长上下文稀疏索引，可区分计算压缩与冷 Triton cache 的编译改善。",
+      "limit": "非端到端 TPOT；部分形状峰值显存上涨，DSpark 长形状基本持平；H100 和 PD 真机没有验证。",
+      "links": [
+        {
+          "label": "官方 PR 与复现",
+          "url": "https://github.com/sgl-project/sglang/pull/63150"
+        },
+        {
+          "label": "核心代码（固定提交）",
+          "url": "https://github.com/sgl-project/sglang/commit/576445ce042534992051691e10e42d5f41e78838"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "GitHub：Ratish1（PR 作者）",
+          "SGLang；PR 标注 NVIDIA",
+          "12-30 22:37:00 +08:00（merged_at）",
+          "GitHub main 合并；非新 release"
+        ],
+        "abstract": [
+          "This change passes packed candidate positions to Hopper's sparse indexer consumers instead of scoring a masked dense row. It also removes shape specialization from two helper kernels. The PR provides memory, latency and recompilation measurements.",
+          "DeepSeek-V4.1-Flash 的消费者直接遍历候选位置，减少多层重复打分和 top-k 范围；另减少服务运行时因 batch 变化触发的编译。"
+        ],
+        "technical": [
+          "原 decode mask 能少读不需要的 key，但 scoring tiles 和 top-k 仍按整行执行。",
+          "第 20 层发布已排序的候选槽位和有效长度，后续 4 层把候选表作为紧凑输入。",
+          "选择候选块、处理尾部半满块，再进入现有打分、top-k、写回核。SM90 验证与 SM120 保留 mask。",
+          "缩小数据域，与打分核本身无关；独立修改 Triton 的 batch specialization。",
+          "单 H200 测两种 top-k；相同 64×65,536 形状 FlashInfer 为 1,771.6→684.6 µs。另 8×H200、TP8/EP8 的 GSM8K 运行，空缓存且并发上限 256/graph cap=64，目标核每卡服务中编译 208 次→0。"
+        ],
+        "editorial": [
+          "适合按上下文×并发×冷启动分别复现，尤其当线上 batch 常超 CUDA Graph 最大档。",
+          "640 行、lmax 16,640 样本的峰值显存从 68.2 到 95.7 MiB；不要以单一工作点推广。",
+          "今后测试可同时看 DSA 各层 GPU 时间与 GPU 外编译暂停；两者不能相加报收益。"
+        ]
+      },
+      "related": [
+        {
+          "title": "SGLang",
+          "url": "https://arxiv.org/abs/2312.07104",
+          "note": "同运行时；本次是特定 DSA 路径优化，不是 RadixAttention 的新增。"
+        },
+        {
+          "title": "FlashInfer",
+          "url": "https://arxiv.org/abs/2501.01005",
+          "note": "可作为同一 PR 中的 top-k 路径；候选压缩在其上游。"
+        },
+        {
+          "title": "DeepSeek-V3.2 DSA",
+          "url": "https://github.com/deepseek-ai/DeepSeek-V3.2-Exp",
+          "note": "同为稀疏索引路径；本次专注 V4.1-Flash 的跨层候选 handoff。"
+        }
+      ]
+    },
+    {
+      "id": "moodist",
+      "stableId": "arxiv:2612.45769v1",
+      "part": 2,
+      "shortName": "Moodist",
+      "title": "Moodist：把跨机集合通信和权重重分片编译成计划",
+      "originalTitle": "Moodist: GPU Collectives as CPU-Driven Compiled Plans",
+      "tags": [
+        "集合通信",
+        "RDMA",
+        "RL Infra",
+        "FSDP2"
+      ],
+      "score": [
+        23,
+        19,
+        15,
+        15,
+        9,
+        9,
+        5
+      ],
+      "method": "用 CPU 协程执行拓扑感知的预编译通信计划，GPU/NIC 直接移动数据，按目标 shard 发送而不是先聚合整权重。",
+      "result": "GB300 NVL72 跨两机柜、各 32 GPU，671B DeepSeek-V3 BF16 形状权重传输用 0.496 秒；匹配 NCCL send/recv 1.160 秒，DTensor full_tensor＋广播 16.080 秒。",
+      "why": "对反复同步相同布局的训练–rollout 集群，计划编译和精确分片比换一种 all-gather 更有影响。",
+      "limit": "该形状首次编译另耗 74.2 秒，不能算作冷同步 0.496 秒；FSDP2 Llama-like step 与 NCCL 基本持平，官方 CUDA Graph 支持有限。",
+      "highlight": "671B 跨柜同步 0.496 秒 vs NCCL 点对点 1.160 秒；不含首次编译。",
+      "links": [
+        {
+          "label": "论文",
+          "url": "https://arxiv.org/abs/2612.45769"
+        },
+        {
+          "label": "PDF",
+          "url": "https://arxiv.org/pdf/2612.45769v1"
+        },
+        {
+          "label": "正文",
+          "url": "https://arxiv.org/html/2612.45769v1"
+        },
+        {
+          "label": "官方代码（MIT）",
+          "url": "https://github.com/facebookresearch/moodist"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "Vegard Mella；Thu Ngoc Le；Jacob Kahn",
+          "FAIR at Meta Superintelligence Labs；Columbia University",
+          "v1 提交 12-29 02:01:40 UTC（北京 12-29）；12-30 首次公共列表；代码并非当日首次开放",
+          "arXiv 预印本"
+        ],
+        "abstract": [
+          "Moodist compiles tensor placement changes and collectives into plans orchestrated by the host. It schedules direct transfers across network rails and generates support kernels where needed. The evaluation separates collective microbenchmarks, model transfer and FSDP2 step time.",
+          "把跨柜通信问题写成一组已知源和目标的张量移动，提前选择 RDMA、NVLink 和 kernel，再由轻量 CPU 执行器驱动。重复的形状可以复用编译结果。"
+        ],
+        "technical": [
+          "网卡路径和 tensor layout 转换不匹配时，通用流程会反复聚合、切片与广播。",
+          "拓扑感知分层 collective，沿 rail 选择局部转运路径，并生成打包或重排 GPU kernel。",
+          "Python/PyTorch 接口→compile_op 计划→CPU 协程与 CUDA stream 同步→NVLink/RDMA 数据面。",
+          "CPU 驱动控制面不等于将张量拷回 CPU；按 shard 原位写入，并可以通过重复使用摊销编译。",
+          "表 3 测两柜 32→32 GPU、1,250 GiB 源数据、最慢 rank 中位数。表 4 的两柜 8.03B Llama-like FSDP2 386→384 ms，通信与计算强重叠。"
+        ],
+        "editorial": [
+          "最有价值的对照是 2.34× 相对匹配 NCCL 点对点路径，不是更弱全量广播基线的 32.4×。",
+          "模型架构/分片动态变化使计划复用难；CUDA Graph 多 rank GPU collective 尚不支持，跨架构结果未知。",
+          "8 卡先做固定 layout 的分片直传和重用率统计；不要把跨 NVL72 的结果搬到单节点。"
+        ]
+      },
+      "related": [
+        {
+          "title": "NCCL",
+          "url": "https://github.com/NVIDIA/nccl",
+          "note": "同为通信库；实验中匹配 send/recv 数据分片，但 Moodist 直接编排拓扑和重排。"
+        },
+        {
+          "title": "PyTorch DTensor",
+          "url": "https://docs.pytorch.org/docs/stable/distributed.tensor.html",
+          "note": "同为布局变换；表 3 对大型模型采用 full_tensor 后广播，不代表所有 DTensor 实现。"
+        },
+        {
+          "title": "NVIDIA NVSHMEM",
+          "url": "https://github.com/NVIDIA/nvshmem",
+          "note": "同借零拷贝直接移动数据；NVSHMEM 侧重 PGAS/设备端发起，Moodist 为主机编译计划。"
+        }
+      ]
+    },
+    {
+      "id": "nextupdate",
+      "stableId": "arxiv:2612.45686v1",
+      "part": 2,
+      "shortName": "NextUpdate",
+      "title": "NextUpdate：抢占恢复时验证哪些 rollout 还能训练",
+      "originalTitle": "What Survives Preemption? Validating LLM Post-Training Recovery Across Accelerators",
+      "tags": [
+        "RL Infra",
+        "容错",
+        "异构调度",
+        "GRPO"
+      ],
+      "score": [
+        23,
+        18,
+        14,
+        15,
+        9,
+        6,
+        5
+      ],
+      "method": "把已提交更新与在途采样、教师分数绑定为恢复契约，验证哪些能复用、哪些需重算，再比较迁移与等待。",
+      "result": "H100、Qwen3-0.6B、GSM8K、OpenRLHF 0.11.2：4 组配对中消费完 64 个积压组的平均时间 121.7→87.2 秒（约 −28%），对照为同引擎重采样。",
+      "why": "复用采样结果不仅要能反序列化，还要确认与 learner 的下一步更新对应且未消费。",
+      "limit": "这不是跨硬件端到端加速；计入 staging 后有些跨设备结果在噪声范围，在线驱逐对照打平。独立实现未核实。",
+      "highlight": "同 H100 引擎恢复：64 个积压组消费时间约 −28%。",
+      "links": [
+        {
+          "label": "论文",
+          "url": "https://arxiv.org/abs/2612.45686"
+        },
+        {
+          "label": "PDF",
+          "url": "https://arxiv.org/pdf/2612.45686v1"
+        },
+        {
+          "label": "正文",
+          "url": "https://arxiv.org/html/2612.45686v1"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "Loki Chen；Li Han；Tianyi Chen；Gregory B. Rehm；Hongye Xie；Song Yang；Mingfu Liang；Tej Choudhary；Xi Liu",
+          "Meta AI",
+          "v1 提交 12-28 23:56:11 UTC（北京 12-29）；12-30 首次公共列表",
+          "arXiv 预印本"
+        ],
+        "abstract": [
+          "NextUpdate validates whether a learner may consume saved samples and teacher scores after preemption. It evaluates recovery in supervised fine-tuning, group-relative policy optimization and on-policy distillation, and compares placement and recovery choices across accelerator families.",
+          "框架让恢复对象不再只是权重和优化器，还包括待消费的样本组、教师打分及它们与 learner 更新的位置关系；异构重放时按契约判断能否继续用。"
+        ],
+        "technical": [
+          "工作节点可能已完成部分组内样本，但 learner 还没用；整批重放可能重复训练，清空则浪费采样。",
+          "用 prompt、策略版本、组 ID 或教师与前缀标识校验，核对消费位置后决定复用或重算。",
+          "训练进程记录 commit frontier；目标 worker 校验 pending records；调度器用紧急队列和等待队列比较候选恢复。",
+          "对齐的是完成同一个 learner update 所需的剩余工作，不仅是检查点加载成功。",
+          "研究涉及 A100/H100/GB200、MI350X、TPU v7、MTIA Iris。计时核心数据是 H100 同引擎配对。独立质量试验中，SFT 四种架构家族通过事先阈值，不能推出所有 GRPO 和蒸馏路由都达标。"
+        ],
+        "editorial": [
+          "可迁移到小集群的是样本消费日志与 exactly-once 核对；跨设备池策略需单独测。",
+          "组内 sibling 重采样会改变 GRPO advantage；调度收益主要依赖等待、搬迁和缓存有效性。",
+          "用已提交组数量和训练质量分别界定进度，避免把少重算看作算法质量提高。"
+        ]
+      },
+      "related": [
+        {
+          "title": "Singularity",
+          "url": "https://arxiv.org/abs/2202.07848",
+          "note": "同强调抢占弹性和迁移；NextUpdate 细化到 post-training 的待消费数据。"
+        },
+        {
+          "title": "AReaL-Hex",
+          "url": "https://arxiv.org/abs/2511.00796",
+          "note": "同处理异构 RL；本项侧重中断后恢复时的数据身份及提交边界。"
+        },
+        {
+          "title": "Belayer",
+          "url": "https://arxiv.org/abs/2608.14635",
+          "note": "同关注 Agentic RL 容错；NextUpdate 比较训练目标、目标设备与恢复契约的交叉条件。"
+        }
+      ]
+    },
+    {
+      "id": "verl-shard-quant",
+      "stableId": "github:verl-project/verl#9598",
+      "part": 2,
+      "shortName": "veRL 分片量化同步",
+      "title": "veRL：直接量化本地权重分片，再向 rollout 同步",
+      "originalTitle": "[ckpt, veomni, megatron, vllm] feat: unify get_per_tensor_param_shard and add sharded block quantization",
+      "tags": [
+        "RL Infra",
+        "权重同步",
+        "FP8/FP4",
+        "P2P"
+      ],
+      "score": [
+        20,
+        17,
+        12,
+        14,
+        8,
+        9,
+        5
+      ],
+      "method": "FSDP2／VeOmni／Megatron 统一导出 HF 命名的本地原始 shard，由 ShardedP2PCheckpointEngine 量化后传向 rollout。",
+      "result": "PR 报告相对 BF16 传输，数据载荷与 staging HBM 缩小约 1.94–3.76 倍（随格式变动）。2×8 NVIDIA GPU 的 Qwen3.5-35B-A3B 混合 FP8/FP4 路径通过两轮 refit 验证。",
+      "why": "把 rollout 权重同步的显存峰值和通信量降在训练端，而不是先 all-gather 完整 BF16 权重。",
+      "limit": "没有完整 RL 训练质量、吞吐或 time-to-target 对照。NVIDIA 组具体卡型未披露；NVFP4 不支持，非对齐 shard 有约束。",
+      "links": [
+        {
+          "label": "官方 PR 与测试矩阵",
+          "url": "https://github.com/verl-project/verl/pull/9598"
+        },
+        {
+          "label": "核心代码（固定提交）",
+          "url": "https://github.com/verl-project/verl/commit/be6529b29c719143df920c3779a75481583677f1"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "GitHub：wuxibin89（PR 作者）",
+          "veRL 项目；个人单位未核实",
+          "12-30 17:54:02 +08:00（merged_at）",
+          "GitHub main 合并；非新 release"
+        ],
+        "abstract": [
+          "The update standardizes local parameter-shard export across several trainers and quantizes shards in the shared transfer engine. Aligned blocks use rank-local kernels; a narrow boundary exchange handles compatible row-sharded dense matrices. Validation checks refit and rollout log probabilities.",
+          "不再让每种训练后端各自负责量化和组装；后端只输出原始 shard，公共同步层处理块格式、scale 归属和跨 rank 边界。"
+        ],
+        "technical": [
+          "trainer 与 rollout 的分片和量化布局不同，先聚集 BF16 会增加显存和搬运量。",
+          "对齐的 1×32 或 128×128 块本地量化；支持的稠密行切例外只对少量边界 amax 做 MAX all-reduce。",
+          "导出接口统一 HF 名称；meta-only 首轮规划 wire layout，P2P checkpoint engine 按计划发数据至 vLLM。",
+          "在统一协议下组合导出、块量化与 P2P，不依赖 trainer 全权重 BF16 all-gather。",
+          "PR 使用 Qwen3.5-35B-A3B，Ascend 950DT/950PR 的 VeOmni 路径和 NVIDIA Megatron 1–2 节点路径；后者用 NIXL/UCX，并保持 rollout router replay 做 logprob 检查。2×8 混合格式两轮 k3 KL 0.009484→0.009342，不是质量提升指标。"
+        ],
+        "editorial": [
+          "可在 8 卡试点记录权重更新发送字节、peak HBM 与 pause 时间；这些比单看 PPO/GRPO step 更接近瓶颈。",
+          "跨 rank 例外只覆盖部分 FSDP2/VeOmni 稠密行切；未测长期策略漂移。",
+          "应区分 QAT、同步格式误差与 rollout 质量，不能用单轮 KL 代替收敛。"
+        ]
+      },
+      "related": [
+        {
+          "title": "veRL server-driven P2P",
+          "url": "https://github.com/verl-project/verl/pull/9560",
+          "note": "前序直接 P2P 通道；本项新增训练后端统一导出与传输前分片量化。"
+        },
+        {
+          "title": "veRL 权重同步 RFC",
+          "url": "https://github.com/verl-project/verl/issues/8919",
+          "note": "体系设计目标相同；本次是块量化与 shard contract 落地。"
+        },
+        {
+          "title": "Moodist",
+          "url": "https://arxiv.org/abs/2612.45769",
+          "note": "同减少中间完整权重；Moodist 编译搬运路径，veRL 本项在搬前减少 wire 字节。"
+        }
+      ]
+    }
+  ],
+  "topics": [
+    {
+      "id": "cachesplice",
+      "label": "层次 KV 与自投机"
+    },
+    {
+      "id": "brace-kv",
+      "label": "质量风险校准"
+    },
+    {
+      "id": "hopper-dsv41",
+      "label": "Hopper 稀疏索引"
+    },
+    {
+      "id": "moodist",
+      "label": "集合通信"
+    },
+    {
+      "id": "nextupdate",
+      "label": "RL 抢占恢复"
+    },
+    {
+      "id": "verl-shard-quant",
+      "label": "量化权重同步"
+    }
+  ],
+  "labSignals": [
+    {
+      "id": "moodist",
+      "title": "Meta FAIR：Moodist 编译集合通信",
+      "note": "引用 Part II，已有官方代码，本日新增为论文首次公开，不重计。"
+    },
+    {
+      "id": "nextupdate",
+      "title": "Meta AI：恢复在途后训练数据",
+      "note": "引用 Part II，首发论文给出异构后训练恢复与实际消费验证，不重计。"
+    }
+  ],
+  "trends": [
+    {
+      "title": "当日｜长上下文优化开始分开查显存、带宽和质量",
+      "note": "CacheSplice 通过位宽与残差减少 GPU KV；BRACE-KV 调节每请求配额；SGLang 改变索引打分范围。指标不同，不能横比。",
+      "links": [
+        {
+          "label": "CacheSplice",
+          "url": "https://arxiv.org/abs/2612.45583"
+        },
+        {
+          "label": "BRACE-KV",
+          "url": "https://arxiv.org/abs/2612.45573"
+        },
+        {
+          "label": "SGLang #63150",
+          "url": "https://github.com/sgl-project/sglang/pull/63150"
+        }
+      ]
+    },
+    {
+      "title": "当日｜RL 数据面开始减少整份传输与整批重放",
+      "note": "Moodist 避免先广播整权重，veRL 把本地 shard 量化后直传，NextUpdate 保留有明确消费身份的样本。当前还不是同一套端到端流水线证据。",
+      "links": [
+        {
+          "label": "Moodist",
+          "url": "https://arxiv.org/abs/2612.45769"
+        },
+        {
+          "label": "veRL #9598",
+          "url": "https://github.com/verl-project/verl/pull/9598"
+        },
+        {
+          "label": "NextUpdate",
+          "url": "https://arxiv.org/abs/2612.45686"
+        }
+      ]
+    }
+  ],
+  "archive": [
+    {
+      "date": "2026-12-29",
+      "title": "12-29"
+    },
+    {
+      "date": "2026-12-28",
+      "title": "12-28"
+    },
+    {
+      "date": "2026-12-27",
+      "title": "12-27"
+    },
+    {
+      "date": "2026-12-26",
+      "title": "12-26"
+    },
+    {
+      "date": "2026-12-25",
+      "title": "12-25"
+    },
+    {
+      "date": "2026-12-24",
+      "title": "12-24"
+    }
+  ],
+  "inclusionBasis": "北京时间 12-30 00:00:00–23:59:59；UTC 12-29 16:00（含）至 12-30 16:00（不含）。论文按 arXiv cs.DC／cs.CL／cs.LG／cs.AI 的 12-30 首次公开列表（常规周二晚美东对应周三北京早晨）收录，并对照 v1 提交记录。工程按官方 GitHub merged_at，而非作者提交、Release 或抓取时刻。",
+  "deduplication": "对照 GitHub main 的结构化归档、遗留日报索引与 Notion 折叠日期。arXiv 以根 ID 去重并保留 v1 证据，工程按 repo+PR。两条 Meta 信号仅为 Part II 引用，不计独立项。",
+  "audit": "主动扫描四类 arXiv 列表（含替换项）、推理与训练主要 GitHub Release／核心提交、实验室官方入口，覆盖 KV、PD、MoE/EP、collective、CUDA Graph、量化、恢复与 LLM RL 算法/奖励/长程交互/rollout 基础设施。OpenRLHF v0.13.0 的 REINFORCE-K 核心 PR 12-17 已合并，无资格按新工作重收；FlashInfer v0.7.8.post1 为回补，Mooncake 预发布缺可核实增量，LMCache nightly 为例行发布。Qwen-Image-3.5 官方 12-30 公告以应用功能展示为主，排除。另核对 ROLM（循环模型）、扩散语言模型 RL 和 vLLM KV offload 代码，本期未列为主要推荐；不把纯榜单或普通应用纳入。Splitwise、MegaScaleInfer、NeMo 等部分入口未完整核验。本期无符合规则且核验过的官方架构图；已核实的官方代码在卡片内单独展示。"
+}

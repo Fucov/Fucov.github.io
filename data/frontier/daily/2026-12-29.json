@@ -3,6 +3,7 @@
   "date": "2026-12-29",
   "generatedAt": "2026-12-29T18:09:08Z",
   "previousDate": "2026-12-28",
+  "nextDate": "2026-12-30",
   "lead": "首发论文聚焦两种浪费：MoE 中的闲置显存和通信空档，以及后训练中最后会被丢弃的 rollout。",
   "highlights": [
     "obscura",
