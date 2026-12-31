@@ -1,0 +1,172 @@
+{
+  "kind": "weekly",
+  "date": "2026-12-31",
+  "startDate": "2026-12-24",
+  "generatedAt": "2026-12-31T18:08:37Z",
+  "lead": "本周最值得复用的三种办法：低位宽常驻、按需回填；固定布局预编译；中断后只重做无法验证的训练数据。",
+  "highlights": [
+    "cachesplice",
+    "moodist",
+    "nextupdate"
+  ],
+  "items": [
+    {
+      "id": "cachesplice",
+      "stableId": "arxiv:2612.45583v1",
+      "title": "CacheSplice：低比特 KV 起草，按需取回残差验证",
+      "originalTitle": "CacheSplice: An Efficient Self-Speculative System for Long-Context Large Language Model Inference",
+      "tags": [
+        "层次 KV",
+        "自投机",
+        "低比特注意力"
+      ],
+      "method": "同一个模型用 GPU 上的低比特 KV 起草，校验时只拉回重要位置的 CPU 残差，其他位置仍参与低比特注意力。",
+      "result": "A100 40GB、Llama-3.1-8B、128K：同显存上限下最大并发 1→5，峰值解码吞吐是 vLLM 的 3.3 倍；固定单请求时约 1.3 倍。",
+      "links": [
+        {
+          "label": "论文",
+          "url": "https://arxiv.org/abs/2612.45583"
+        },
+        {
+          "label": "PDF",
+          "url": "https://arxiv.org/pdf/2612.45583v1"
+        },
+        {
+          "label": "正文",
+          "url": "https://arxiv.org/html/2612.45583v1"
+        }
+      ],
+      "why": "容量决定吞吐上限时，优先考虑底位宽与按需验证的组合。",
+      "limit": "官方独立代码未核实；先复现实验中峰值并发与固定并发的差距。",
+      "daily": {
+        "date": "2026-12-30",
+        "id": "cachesplice"
+      }
+    },
+    {
+      "id": "moodist",
+      "stableId": "arxiv:2612.45769v1",
+      "title": "Moodist：把跨机集合通信和权重重分片编译成计划",
+      "originalTitle": "Moodist: GPU Collectives as CPU-Driven Compiled Plans",
+      "tags": [
+        "集合通信",
+        "RDMA",
+        "RL Infra",
+        "FSDP2"
+      ],
+      "method": "用 CPU 协程执行拓扑感知的预编译通信计划，GPU/NIC 直接移动数据，按目标 shard 发送而不是先聚合整权重。",
+      "result": "GB300 NVL72 跨两机柜、各 32 GPU，671B DeepSeek-V3 BF16 形状权重传输用 0.496 秒；匹配 NCCL send/recv 1.160 秒，DTensor full_tensor＋广播 16.080 秒。",
+      "links": [
+        {
+          "label": "论文",
+          "url": "https://arxiv.org/abs/2612.45769"
+        },
+        {
+          "label": "PDF",
+          "url": "https://arxiv.org/pdf/2612.45769v1"
+        },
+        {
+          "label": "正文",
+          "url": "https://arxiv.org/html/2612.45769v1"
+        },
+        {
+          "label": "官方代码（MIT）",
+          "url": "https://github.com/facebookresearch/moodist"
+        }
+      ],
+      "why": "最可迁移的是重复布局的通信计划，以及按目标 shard 直传的强基线。",
+      "limit": "首次编译 74.2 秒，复用不足时摊不掉；FSDP2 整步基本持平。",
+      "daily": {
+        "date": "2026-12-30",
+        "id": "moodist"
+      }
+    },
+    {
+      "id": "nextupdate",
+      "stableId": "arxiv:2612.45686v1",
+      "title": "NextUpdate：抢占恢复时验证哪些 rollout 还能训练",
+      "originalTitle": "What Survives Preemption? Validating LLM Post-Training Recovery Across Accelerators",
+      "tags": [
+        "RL Infra",
+        "容错",
+        "异构调度",
+        "GRPO"
+      ],
+      "method": "把已提交更新与在途采样、教师分数绑定为恢复契约，验证哪些能复用、哪些需重算，再比较迁移与等待。",
+      "result": "H100、Qwen3-0.6B、GSM8K、OpenRLHF 0.11.2：4 组配对中消费完 64 个积压组的平均时间 121.7→87.2 秒（约 −28%），对照为同引擎重采样。",
+      "links": [
+        {
+          "label": "论文",
+          "url": "https://arxiv.org/abs/2612.45686"
+        },
+        {
+          "label": "PDF",
+          "url": "https://arxiv.org/pdf/2612.45686v1"
+        },
+        {
+          "label": "正文",
+          "url": "https://arxiv.org/html/2612.45686v1"
+        }
+      ],
+      "why": "让 learner 可证明每个样本只消费一次，比只记录 checkpoint 路径更有参考价值。",
+      "limit": "同引擎 H100 恢复结论；跨卡 staging 可抵消收益，训练质量另测。",
+      "daily": {
+        "date": "2026-12-30",
+        "id": "nextupdate"
+      }
+    }
+  ],
+  "archive": [
+    {
+      "date": "2026-12-30",
+      "title": "12-30"
+    },
+    {
+      "date": "2026-12-29",
+      "title": "12-29"
+    },
+    {
+      "date": "2026-12-28",
+      "title": "12-28"
+    },
+    {
+      "date": "2026-12-27",
+      "title": "12-27"
+    },
+    {
+      "date": "2026-12-26",
+      "title": "12-26"
+    },
+    {
+      "date": "2026-12-25",
+      "title": "12-25"
+    },
+    {
+      "date": "2026-12-24",
+      "title": "12-24"
+    }
+  ],
+  "inclusionBasis": "北京时间 2026-12-24 00:00 至 2026-12-31 23:59:59（含两端）。核对这 8 个日报日期、固定 Notion 折叠、论文原文与项目来源。",
+  "deduplication": "与上一期共享 12-24 边界；按 arXiv 根 ID 和 repo 匹配、剔除以前周报已选工作。三项原卡均来自 12-30；不是当周仅有三项新增。",
+  "audit": "从窗口内的已刊研究中择三，按机制可迁移性、证据和对照强度排序，不按单项最大加速排名。12-31 日报随同本期发布；不把缺刊或未核实来源当零新增。",
+  "trends": [
+    {
+      "title": "本周｜减少不必要的数据搬运与重算",
+      "note": "CacheSplice 只取部分残差、Moodist 避免整权重中转、NextUpdate 避免已完成样本重采。比较时分别保留固定并发、首次编译和恢复 staging。",
+      "links": [
+        {
+          "label": "论文",
+          "url": "https://arxiv.org/abs/2612.45583"
+        },
+        {
+          "label": "论文",
+          "url": "https://arxiv.org/abs/2612.45769"
+        },
+        {
+          "label": "论文",
+          "url": "https://arxiv.org/abs/2612.45686"
+        }
+      ]
+    }
+  ]
+}

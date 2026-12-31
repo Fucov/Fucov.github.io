@@ -3,7 +3,7 @@
   "date": "2026-12-30",
   "generatedAt": "2026-12-30T18:09:33Z",
   "previousDate": "2026-12-29",
-  "nextDate": null,
+  "nextDate": "2026-12-31",
   "lead": "长上下文推理的收益要区分显存容量与固定并发速度；RL 系统有两条抓手：少搬权重、少重做采样。",
   "highlights": [
     "moodist",

@@ -1,0 +1,504 @@
+{
+  "kind": "daily",
+  "date": "2026-12-31",
+  "generatedAt": "2026-12-31T18:08:37Z",
+  "previousDate": "2026-12-30",
+  "lead": "今天的两条主线是内存与权重的放置：推理侧按会话弹性腾挪与复用快照，训练侧减少跨机重复搬运和优化器重组。",
+  "highlights": [
+    "copack",
+    "deepspeed-relay",
+    "dory2-report"
+  ],
+  "items": [
+    {
+      "id": "copack",
+      "stableId": "arxiv:2612.47674v1",
+      "part": 1,
+      "shortName": "CoPack",
+      "title": "CoPack：让推理 KV 与工具沙箱双向腾挪统一内存",
+      "originalTitle": "Elastic Unified-Memory Co-Packing: Bidirectional KV–Sandbox Slab Swapping and Lifecycle-Aware Admission for Local AI Agent Fleets",
+      "tags": [
+        "统一内存",
+        "KV 分层",
+        "有状态服务"
+      ],
+      "score": [
+        21,
+        17,
+        14,
+        14,
+        5,
+        10,
+        5
+      ],
+      "method": "先收缩内存的一侧再扩张另一侧，用会话生命周期回收 KV，默认保留引擎原生优先级。",
+      "result": "作者 E6：单台 DGX Spark（GB10、121 GiB、TP1）、vLLM 0.35.0、60 秒请求期限的闭环突发实验，静态方案到无外部节流 CoPack 的无错误密度从 32 到 64 个 agent。",
+      "why": "和传统仅在 KV 层内淘汰不同，工具执行的宿主内存也能纳入同一个预算。",
+      "limit": "单机统一内存、受控工作负载，未验证 PCIe 分离显存或多节点。低负载和极过载对节流策略的需求不同。",
+      "links": [
+        {
+          "label": "论文",
+          "url": "https://arxiv.org/abs/2612.47674"
+        },
+        {
+          "label": "PDF",
+          "url": "https://arxiv.org/pdf/2612.47674v1"
+        },
+        {
+          "label": "正文",
+          "url": "https://arxiv.org/html/2612.47674v1"
+        },
+        {
+          "label": "官方代码与原始迹线",
+          "url": "https://github.com/abhipatnala/copack-agents"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "Avinash Patnala；Sai Srinivas Somarouthu；Reetu Singh",
+          "独立研究者（论文署名，美国）",
+          "v1 提交 12-30 03:34:54 UTC；首次公开列表 12-31（北京时间窗口）",
+          "arXiv 预印本"
+        ],
+        "abstract": [
+          "CoPack reallocates physical memory between inference caches and tool execution on a unified-memory host. The system coordinates allocation changes, reclaims expired session state and specializes eviction across storage tiers. The paper evaluates latency, density and storage traffic against fixed partitions.",
+          "系统在工具阶段与生成阶段交错时调整物理 DRAM 的用途，使固定 KV 容量不必预先按两个峰值分别配置。"
+        ],
+        "technical": [
+          "固定切分下，沙箱空闲也不能帮助仍在生成的请求保住热 KV。",
+          "共享预算先缩后扩，保护被 pin 的条目并支持失败回退；完成会话主动释放。",
+          "Tier-1 暂存、动态 Tier-2 主存与仅逐出才写的 SSD 后备；代理默认不额外排队。",
+          "阶段感知不只用于 LRU 替换，还参与物理预算、分层逐出和准入控制。",
+          "E6 同一 60 秒端到端期限并检查物理 NVMe I/O。64 agent 时作者报告 HIGH p95 24.2→2.16 秒；7B FP8、32B FP8 和 VLM 的其他测试分开，不把各组最优值合并。"
+        ],
+        "editorial": [
+          "复现应锁定缓存、工具负载和 deadline，再拆分代理排队与引擎耗时。",
+          "分层拷贝仍有开销，默认无节流并不保证极端超额时的公平性。",
+          "比较内存守恒与实际磁盘写入，不把页缓存命中当成 SSD 吞吐。"
+        ]
+      },
+      "related": [
+        {
+          "title": "vLLM",
+          "url": "https://arxiv.org/abs/2309.06180",
+          "note": "PagedAttention 管引擎内 KV；CoPack 主要管宿主动态预算。"
+        },
+        {
+          "title": "LMCache",
+          "url": "https://github.com/LMCache/LMCache",
+          "note": "都支持分层 KV；此项额外显式协调工具进程的 cgroup 份额。"
+        },
+        {
+          "title": "CacheSplice",
+          "url": "https://arxiv.org/abs/2612.45583",
+          "note": "都减少 KV 内存压力；CacheSplice 降存储精度，CoPack 则切换物理预算。"
+        }
+      ]
+    },
+    {
+      "id": "sglang-snapshot",
+      "stableId": "github:sgl-project/sglang#63205",
+      "part": 1,
+      "shortName": "SGLang 权重快照",
+      "title": "SGLang：让 Qwen3 静态 EP 权重走 VMM 快照",
+      "originalTitle": "WeightCache: Support Qwen3 MoE VMM snapshots with static EP and dense FP16",
+      "tags": [
+        "冷启动",
+        "权重缓存",
+        "VMM",
+        "静态 EP"
+      ],
+      "score": [
+        17,
+        17,
+        13,
+        14,
+        7,
+        9,
+        5
+      ],
+      "method": "为 Qwen3 模型和 MoE helper 注册布局验证，在每 rank 校验放置指纹及全局专家映射后，允许 VMM FD 快照。",
+      "result": "作者在 2×H200 测 Qwen3-30B-A3B TP2/EP2、Triton、两份静态冗余专家：7 个 HTTP 测试通过；贪心输出与独立磁盘引擎及 torch IPC 对齐。",
+      "why": "强制证明真正走 VMM 且所有 rank 使用同一快照，而非仅观察到映射成功。",
+      "limit": "无启动秒数或吞吐结论；EPLB、非标准 A2A 路径及某些融合或重排组合不支持。",
+      "links": [
+        {
+          "label": "官方 PR",
+          "url": "https://github.com/sgl-project/sglang/pull/63205"
+        },
+        {
+          "label": "核心代码",
+          "url": "https://github.com/sgl-project/sglang/commit/6eb7692295cbff2a1a0beb192a92cd5b6dee51c1"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "Shunkangz（PR 作者）",
+          "SGLang；单位未核实",
+          "12-31 22:50:01 +08:00 合并",
+          "GitHub 主线代码"
+        ],
+        "abstract": [
+          "The patch qualifies GPU virtual-memory weight snapshots for selected Qwen3 layouts. It validates rank-local and global expert placement and compares actual inference against disk-loaded and IPC baselines.",
+          "新增路径覆盖未量化 FP16/BF16；固定专家映射允许有静态冗余，但共享权重不能直接套用运行时专家重平衡。"
+        ],
+        "technical": [
+          "VMM 映射存在不证明专家权重经过正确的后处理，也可能退回旧 IPC。",
+          "按模型类选择布局和对象验证器，并复用每 rank 的 placement fingerprint。",
+          "快照 daemon 发布版本；各 rank 做映射及验证；保留协议和 fallback。",
+          "测试同时核对全部 rank 同一 publication ID、加载后的 token/logprob 和 daemon 离场后的运行。",
+          "PR 早期头上还覆盖 B200/H200 多配置；当前头复测 H200 密集模型与注册 EP 测试。独立引擎用三条 prompt 各生成 12 token；不能推广到长时间运行或速度。"
+        ],
+        "editorial": [
+          "做启动优化时，先证实 transport 和版本，再对磁盘、IPC、VMM 拆加载与 CUDA Graph 耗时。",
+          "FlashInfer TRT-LLM 只适用简单布局，EPLB 仍拒绝；未单独测吞吐。",
+          "适合作为单机兼容性起点，不是预分片性能结果。"
+        ]
+      },
+      "related": [
+        {
+          "title": "WeightCache #60007",
+          "url": "https://github.com/sgl-project/sglang/pull/60007",
+          "note": "复用已有框架，这次扩大模型布局的纳入范围。"
+        },
+        {
+          "title": "WeightCache #50943",
+          "url": "https://github.com/sgl-project/sglang/pull/50943",
+          "note": "同属快照链路，本次补模型类和 EP 正确性。"
+        },
+        {
+          "title": "vLLM Sharded State",
+          "url": "https://github.com/vllm-project/vllm",
+          "note": "同在启动路径，离线分片落盘与在线复用显存快照解决不同阶段。"
+        }
+      ]
+    },
+    {
+      "id": "deepspeed-relay",
+      "stableId": "github:deepspeedai/DeepSpeed#9446",
+      "part": 2,
+      "shortName": "DeepSpeed 权重中继",
+      "title": "DeepSpeed AffineIR：跨节点发一次，节点内再分发权重",
+      "originalTitle": "[AffineIR] Send each element across the network once per node, with a relay",
+      "tags": [
+        "RL Infra",
+        "权重同步",
+        "ZeRO-3",
+        "NCCL"
+      ],
+      "score": [
+        20,
+        18,
+        13,
+        14,
+        8,
+        9,
+        5
+      ],
+      "method": "把重复接收的片段分给目标节点上的最终持有者，完成跨节点接收后再节点内散发。",
+      "result": "作者在 2 节点各 4×A100 40GB、BF16 Qwen3-4B、4 个 TP1 rollout 引擎测试：跨节点 30,689→7,672 MiB，20 次同步的最慢 rank 中位数 1,332.5→404.5 ms。",
+      "why": "在固定带宽下，先减去同节点的重复副本，比单纯追求更快的 memcpy 更直接。",
+      "limit": "计时来自合并前双阶段实现，非当前合并头复测；未测 MoE、多于两节点或长期 RL，也尚未接进 weight_sync。",
+      "links": [
+        {
+          "label": "官方 PR",
+          "url": "https://github.com/deepspeedai/DeepSpeed/pull/9446"
+        },
+        {
+          "label": "核心代码",
+          "url": "https://github.com/deepspeedai/DeepSpeed/commit/e2a46dc2cddd8714370a577c190ed2a97ee8fc8f"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "Achyuthan-S（PR 作者）；PR 致谢 000z5a、LiRunGuo",
+          "DeepSpeed；个人单位未核实",
+          "12-31 12:32:37 +08:00 合并",
+          "GitHub 主线代码"
+        ],
+        "abstract": [
+          "The relay planner moves each required tensor element across the network once per destination node. It then copies fragments among local recipients, using final destination storage as the relay. The PR reports exact copies and benchmarks several replica layouts.",
+          "将源分片先发到目标节点，再利用目标 rank 自己最终要持有的部分做本地中继，减少跨节点字节且不用额外整权重中继缓冲。"
+        ],
+        "technical": [
+          "多个 rollout 实例在同一节点各自接收重复模型字节，跨节点链路先饱和。",
+          "将重复区域改写成节点内分发；节点内使用独立 NCCL group。",
+          "规划生成两份普通传输计划，统一 prepare 校验，拒绝不合法或相互覆盖的布局。",
+          "中继用最终存储区域并避免把同节点通信锁在跨节点 communicator 的通道配置。",
+          "同环境使用 NCCL 2.29.7、8 MiB staging、20 次 BF16 同步，作者报告所有副本逐位一致；单 TP4 的同模型小于 4 副本收益（430.1→338.5 ms）。"
+        ],
+        "editorial": [
+          "可比较副本数和跨节点端口的饱和点。",
+          "准备阶段计时与现实现不同；对训练吞吐、采样成本与质量均未做端到端验证。",
+          "与昨天的 veRL 分片量化可区分：此处减少副本重复，非减少位宽。"
+        ]
+      },
+      "related": [
+        {
+          "title": "DeepSpeed #9304",
+          "url": "https://github.com/deepspeedai/DeepSpeed/pull/9304",
+          "note": "前序接入直传；本项新增节点中继原语。"
+        },
+        {
+          "title": "veRL #9598",
+          "url": "https://github.com/verl-project/verl/pull/9598",
+          "note": "都减少权重同步负载；veRL 依靠分片量化，这里保持 BF16。"
+        },
+        {
+          "title": "Moodist",
+          "url": "https://arxiv.org/abs/2612.45769",
+          "note": "都重写传输计划；Moodist 有更通用的拓扑编译与 RDMA 路径。"
+        }
+      ]
+    },
+    {
+      "id": "megatron-muon",
+      "stableId": "github:NVIDIA/Megatron-LM#10939",
+      "part": 2,
+      "shortName": "Megatron 专家整矩阵",
+      "title": "Megatron：让 MoE 专家 Muon 在权重所有者上更新",
+      "originalTitle": "[perf] Add whole_matrix GTP routed-expert placement for comm-free Muon step",
+      "tags": [
+        "MoE 训练",
+        "Muon",
+        "MXFP8",
+        "GTP"
+      ],
+      "score": [
+        21,
+        17,
+        13,
+        15,
+        8,
+        8,
+        5
+      ],
+      "method": "按专家而非按每个矩阵行分配所有权，让 Newton–Schulz 所需的完整矩阵、动量和梯度驻留同一 rank。",
+      "result": "PR 报告重构前 256×GB300、55 层 512 专家、EP64/EGTP4、8K、MXFP8 时，关闭 Expert UB，优化器阶段 935.5→719.8 ms；当前主线集成 ABBA 测试时间基本持平（−0.525% 至 +0.048%）。",
+      "why": "关键变化是以参数放置消掉优化器阶段矩阵交换，而不是宣称所有前后向通信消失。",
+      "limit": "不能把重构前收益归给合并版本。仅支持列明的并行组合，不支持 NVFP4 和整矩阵 full CUDA Graph。",
+      "links": [
+        {
+          "label": "官方 PR",
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10939"
+        },
+        {
+          "label": "核心代码",
+          "url": "https://github.com/NVIDIA/Megatron-LM/commit/9df4f8dbdc6969e5b3c007b6a64aa7a1a529cc1f"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "fanshiqing；Wanying Wang；Jimmy Zhang（按 PR）",
+          "NVIDIA Megatron-LM；按 PR 作者与共同贡献者",
+          "12-31 11:40:05 +08:00 合并",
+          "GitHub 主线代码"
+        ],
+        "abstract": [
+          "Whole-matrix placement assigns routed expert weights to owners so the optimizer can update each matrix locally. Materialization and gradient reduction continue using collectives. The PR separates results from an earlier production integration and a matched upstream test.",
+          "专家对应的完整矩阵集中存储在 owner，消除优化器对跨 rank 矩阵重组的需要；训练计算仍依赖原有通信过程。"
+        ],
+        "technical": [
+          "Muon 矩阵更新难以直接作用于行分片，需要先在 rank 之间重构。",
+          "按专家组存权重，其他 rank 用空占位；优化器状态同位，前后向通过打包 AG 与堆叠 RS。",
+          "独立 placement 能力接口、由 DCP 按既有全局 key 保持双向恢复兼容。",
+          "通过重写状态放置去掉优化器矩阵交换，同时保持训练其他阶段的通信语义。",
+          "重构前：256 GB300、GBS256、step 21–60 中位数；PR 另报 256 GB300 当前集成 ABBA 及训练 loss 接近，不混用两组结论。"
+        ],
+        "editorial": [
+          "机制可迁移为布局选择问题；值得同时复测 collective trace、optimizer 时间与完整 step。",
+          "不能把预生产配置的峰值显存差视为当前主线保证。",
+          "先查真实 GPU trace 是否还有暴露的重组等待，再评估存储倾斜的代价。"
+        ]
+      },
+      "related": [
+        {
+          "title": "Megatron 原 GTP PR",
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/9904",
+          "note": "同一实现的前序稿；本次以统一 placement API 合入。"
+        },
+        {
+          "title": "TorchTitan DistMuon",
+          "url": "https://github.com/pytorch/torchtitan/pull/6935",
+          "note": "同为分布式 Muon；本项针对 routed expert 整矩阵所有权。"
+        },
+        {
+          "title": "NCCL",
+          "url": "https://github.com/NVIDIA/nccl",
+          "note": "仍承担 AG/RS；被消除的是优化器的矩阵交换，而非所有 collective。"
+        }
+      ]
+    },
+    {
+      "id": "dory2-report",
+      "stableId": "arxiv:2612.47240v1",
+      "part": 3,
+      "shortName": "Dory2.0 技术报告",
+      "title": "Dory2.0：新技术报告拆解深度蒸馏与自投机",
+      "originalTitle": "Dory2.0 4B: A Looped Language Model That Teaches Itself",
+      "tags": [
+        "循环模型",
+        "深度蒸馏",
+        "自投机",
+        "RLVR"
+      ],
+      "score": [
+        21,
+        17,
+        14,
+        14,
+        9,
+        8,
+        5
+      ],
+      "method": "同一模型以不同循环数服务不同计算预算，多循环教师给少循环学生提供训练信号。",
+      "result": "技术报告表 5：同 4B 检查点、4 循环的 10 项子集，last-loop KV 对比 per-loop KV 平均 54.8 vs 56.2，AA-LCR 67.3 vs 73.0。",
+      "why": "完整报告把平均质量、长上下文退化与内存优化同时给出，比 12-22 的模型公告更适合复现。",
+      "limit": "模型与权重不是当日首发；本日为完整报告首发。质量对照不等于延迟或采样成本。未核实独立训练代码。",
+      "links": [
+        {
+          "label": "论文",
+          "url": "https://arxiv.org/abs/2612.47240"
+        },
+        {
+          "label": "PDF",
+          "url": "https://arxiv.org/pdf/2612.47240v1"
+        },
+        {
+          "label": "正文",
+          "url": "https://arxiv.org/html/2612.47240v1"
+        },
+        {
+          "label": "NVIDIA 项目页",
+          "url": "https://research.nvidia.com/labs/nemotron/dory2.0/"
+        },
+        {
+          "label": "官方 BF16 权重",
+          "url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16"
+        }
+      ],
+      "detail": {
+        "publication": [
+          "Faisal Ladhak；Shantanu Acharya；Adi Renduchintala；Brian Chmiel；Santiago Akle Serano；Simeng Sun；Krishna C Puvvada；Boris Ginsburg",
+          "NVIDIA",
+          "模型公告 12-22；v1 提交 12-29 19:02:41 UTC；完整技术报告 12-31 首次公共列表",
+          "arXiv 模型技术报告"
+        ],
+        "abstract": [
+          "Dory2.0 uses a hybrid recurrent-depth block to trade computation for accuracy at inference. The report details depth-specific post-training, selective cache sharing across loops and self-speculative decoding with a shallow draft.",
+          "把可变深度从模型设计延伸到训练与推理：高循环数自蒸馏，低循环数作草稿，再由高循环数核验。报告提供这些手段的适用条件和精度代价。"
+        ],
+        "technical": [
+          "额外推理算力不必全部转化成显式长输出，但循环可能增加 KV 和逐 token 计算。",
+          "输入信号回注、循环位置与预算条件控制共享块；在同一检查点内做自蒸馏和自投机。",
+          "输入块、反复调用的 GDP/attention 混合块、输出块。末圈 KV 复用是可选推理方案。",
+          "完整报告 §4.3 给出不同教师和深度阶梯；§5 给出 KV 代价和不同 batch 的投机结果。",
+          "表 5 固定 4 循环比较 KV 方案，非硬件吞吐试验。§5.2 则是 SPEED-Bench、1K/8K 提示、512 greedy 输出的解码对照，单请求最大值不可用于描述大 batch。"
+        ],
+        "editorial": [
+          "算力轴可以由输出长度转向循环深度；工程上仍要按任务决定 KV 方案。",
+          "报告展示的长上下文损失不能由总体平均掩盖；更大模型迁移未验证。",
+          "可先按固定质量和长上下文任务分层比较，不把 token 下降等同于墙钟下降。"
+        ]
+      },
+      "related": [
+        {
+          "title": "Dory1.0",
+          "url": "https://arxiv.org/abs/2611.03998",
+          "note": "前代循环模型；本项新增混合块、训练及推理机制的完整报告。"
+        },
+        {
+          "title": "Elastic Latent Recurrence",
+          "url": "https://arxiv.org/abs/2610.12582",
+          "note": "同团队弹性循环工作；Dory2.0 把预算机制落到 4B 混合模型及后训练细节。"
+        },
+        {
+          "title": "ROLM",
+          "url": "https://arxiv.org/abs/2612.46794",
+          "note": "同研究循环模型 KV；ROLM 是读流量优化，Dory 本文提供模型与末圈缓存的质量权衡。"
+        }
+      ],
+      "officialImage": {
+        "url": "https://research.nvidia.com/labs/nemotron/images/dory2.0/dory2_architecture.png",
+        "source": "https://research.nvidia.com/labs/nemotron/dory2.0/",
+        "alt": "Dory2.0 的输入块、重复运行的混合共享块与输出块，以及循环条件调制。",
+        "credit": "NVIDIA Nemotron · 图 5 架构（官方项目页）"
+      }
+    }
+  ],
+  "archive": [
+    {
+      "date": "2026-12-30",
+      "title": "12-30"
+    },
+    {
+      "date": "2026-12-29",
+      "title": "12-29"
+    },
+    {
+      "date": "2026-12-28",
+      "title": "12-28"
+    },
+    {
+      "date": "2026-12-27",
+      "title": "12-27"
+    },
+    {
+      "date": "2026-12-26",
+      "title": "12-26"
+    },
+    {
+      "date": "2026-12-25",
+      "title": "12-25"
+    },
+    {
+      "date": "2026-12-24",
+      "title": "12-24"
+    }
+  ],
+  "topics": [
+    {
+      "id": "copack",
+      "label": "CoPack"
+    },
+    {
+      "id": "sglang-snapshot",
+      "label": "SGLang 权重快照"
+    },
+    {
+      "id": "deepspeed-relay",
+      "label": "DeepSpeed 权重中继"
+    },
+    {
+      "id": "megatron-muon",
+      "label": "Megatron 专家整矩阵"
+    },
+    {
+      "id": "dory2-report",
+      "label": "Dory2.0 技术报告"
+    }
+  ],
+  "trends": [
+    {
+      "title": "当日｜按数据所处位置减少跨边界搬运",
+      "note": "CoPack 重分配同一 DRAM 上的 KV 与沙箱额度，DeepSpeed 减少跨节点权重副本，Megatron 改专家矩阵所有权。三者基线和收益量纲不同。",
+      "links": [
+        {
+          "label": "论文",
+          "url": "https://arxiv.org/abs/2612.47674"
+        },
+        {
+          "label": "官方 PR",
+          "url": "https://github.com/deepspeedai/DeepSpeed/pull/9446"
+        },
+        {
+          "label": "官方 PR",
+          "url": "https://github.com/NVIDIA/Megatron-LM/pull/10939"
+        }
+      ]
+    }
+  ],
+  "inclusionBasis": "北京时间 12-31 00:00:00–23:59:59；UTC 12-30 16:00（含）至 12-31 16:00（不含）。论文按 12-31 arXiv 首次公共列表，提交日期另列；核心代码按合并时刻，不把分支首提日期当作主线发布。",
+  "deduplication": "对照 main 现有日报与 Notion 折叠日期；按 arXiv 根 ID 与 repo+PR 去重。CoPack 收录新增 v0.0.2 的完整论文；Dory 收录新完整技术报告而非旧权重，Megatron 只计首次主线合入机制。",
+  "audit": "扫描 arXiv cs.DC/CL/AI/LG 新榜和替换项、主要推理与训练框架官方 Release 与核心提交，跟踪 LLM RL 的奖励/验证、长程交互、rollout、同步与 off-policy 路线。DeepSpeed 相邻配置 PR 不另计；LMCache nightly 为例行更新；Mosaic v2 未核实足以重收的新机制，未纳入；Loop Connections 等未进入本期主体。实验室发布以官方报告、项目页或模型卡为准；没有技术增量的产品公告不纳入。Splitwise、MegaScaleInfer、NeMo 等部分入口未完整核验。"
+}
